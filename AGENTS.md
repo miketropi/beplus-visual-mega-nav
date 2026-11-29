@@ -117,5 +117,6 @@ Node 18+ (see `.nvmrc`). Requires `composer install` and `npm install` before bu
 
 ## Tests & quality
 
-- PHP tests scaffold: `tests/php/bootstrap.php` (PHPUnit config: `phpunit.xml.dist`).
+- PHP tests scaffold: `tests/php/bootstrap.php` (PHPUnit config: `phpunit.xml.dist`). Without the WP test suite, set `WP_CORE_DIR` to any WordPress checkout to run the KSES unit tests (`WP_CORE_DIR=/path/to/wordpress composer test:php`).
+- Inner block HTML of `beplus-header` / `beplus-navigation` and the menu HTML of `nav-menu-area` are printed through `Core\KsesAllowlist::sanitize()` (`wp_kses()` with the post list plus SVG, `picture` / `source` and ARIA attributes). Extend via the `beplus_vmn_allowed_html` filter.
 - PHPStan: `phpstan.neon`. PHPCS: `phpcs.xml.dist`.
