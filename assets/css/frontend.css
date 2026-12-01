@@ -16,6 +16,7 @@
 	--beplus-vmn-mega-padding: 24px;
 	--beplus-vmn-mega-z: 99999;
 	--beplus-vmn-mega-transition: 0.25s ease;
+	--beplus-vmn-mega-bridge: 16px;
 	--beplus-vmn-mega-mobile-padding: 16px;
 	--beplus-vmn-toggle-size: 2.25rem;
 	--beplus-vmn-toggle-radius: 9999px;
@@ -88,43 +89,39 @@
 		width: 100%;
 	}
 
-	.has-mega-menu[data-beplus-vmn-enhanced]:hover > .beplus-vmn-mega-panel,
+	/* Open state is driven by frontend.js (hover with close delay, click,
+	   keyboard) so aria-expanded always matches what is visible. */
 	.has-mega-menu[data-beplus-vmn-enhanced].beplus-vmn--open > .beplus-vmn-mega-panel,
 	.beplus-vmn-mega-panel.is-open {
 		opacity: 1;
 		visibility: visible;
 		pointer-events: auto;
+
+		/* Visible at once on open so keyboard focus can move into the panel
+		   (focus() is ignored while visibility is still transitioning). */
+		transition:
+			opacity var(--beplus-vmn-mega-transition),
+			visibility 0s,
+			transform var(--beplus-vmn-mega-transition),
+			max-height var(--beplus-vmn-mega-transition);
 	}
 
-	/* Disable pointer events immediately when not hovered */
-	.has-mega-menu:not(:hover):not(.beplus-vmn--open) > .beplus-vmn-mega-panel,
-	.has-mega-menu:not(:hover):not(.beplus-vmn--open) > .beplus-vmn-mega-panel::before {
+	/* Disable pointer events immediately when not open */
+	.has-mega-menu:not(.beplus-vmn--open) > .beplus-vmn-mega-panel,
+	.has-mega-menu:not(.beplus-vmn--open) > .beplus-vmn-mega-panel::before {
 		pointer-events: none !important;
 	}
 
-	/* Instantly hide unhovered mega panels when another menu item is hovered (no dual-panel overlap/flicker) */
-	/* stylelint-disable max-line-length */
-	:is(ul, nav, .nextora-header-menu, .wp-block-navigation__container):has(> li:hover) > .has-mega-menu[data-beplus-vmn-enhanced]:not(:hover) > .beplus-vmn-mega-panel,
-	:is(ul, nav, .nextora-header-menu, .wp-block-navigation__container):has(> li:hover) > .has-mega-menu[data-beplus-vmn-enhanced]:not(:hover) > .beplus-vmn-mega-panel::before,
-	:is(ul, nav, .nextora-header-menu, .wp-block-navigation__container):has(> li:focus-within) > .has-mega-menu[data-beplus-vmn-enhanced]:not(:focus-within) > .beplus-vmn-mega-panel,
-	:is(ul, nav, .nextora-header-menu, .wp-block-navigation__container):has(> li:focus-within) > .has-mega-menu[data-beplus-vmn-enhanced]:not(:focus-within) > .beplus-vmn-mega-panel::before {
-		opacity: 0 !important;
-		visibility: hidden !important;
-		transition: none !important;
-		pointer-events: none !important;
-		transform: none !important;
-	}
-
-	/* stylelint-enable max-line-length */
-
-	/* Invisible bridge for pointer travel from link to panel */
+	/* Invisible bridge over the gap between the bar and the panel. Kept
+	   short so it does not cover the neighbouring top-level items; the JS
+	   close delay covers larger gaps. */
 	.beplus-vmn-mega-panel::before {
 		content: "";
 		position: absolute;
 		bottom: 100%;
 		left: 0;
 		right: 0;
-		height: 40px;
+		height: var(--beplus-vmn-mega-bridge);
 		pointer-events: auto;
 	}
 
@@ -147,21 +144,88 @@
 		transform: translateY(-10px);
 	}
 
-	.has-mega-menu[data-beplus-vmn-enhanced]:hover > .beplus-vmn-mega-panel[data-animation="slide"],
 	.has-mega-menu[data-beplus-vmn-enhanced].beplus-vmn--open > .beplus-vmn-mega-panel[data-animation="slide"],
 	.beplus-vmn-mega-panel[data-animation="slide"].is-open {
 		transform: translateY(0);
 	}
 
 	/* Ensure all content inside open mega panels is visible and not blocked by scroll-reveal initial opacity */
-	.has-mega-menu[data-beplus-vmn-enhanced]:hover > .beplus-vmn-mega-panel [class*="animation-"],
 	.has-mega-menu[data-beplus-vmn-enhanced].beplus-vmn--open > .beplus-vmn-mega-panel [class*="animation-"],
 	.beplus-vmn-mega-panel.is-open [class*="animation-"] {
 		visibility: visible;
 	}
 
-	.beplus-vmn-toggle {
+	/* Disclosure toggle: small caret button after the link, in the tab
+	   order and visible on focus. Replaces the CSS caret of the link. */
+	[data-beplus-vmn-trigger="toggle"] {
+		display: flex;
+		align-items: center;
+	}
+
+	/* The second selector outranks the nav-menu-area caret
+	   (.beplus-nav-menu .menu-item-has-children > a::after). */
+	[data-beplus-vmn-trigger="toggle"] > a::after,
+	.beplus-nav-menu .menu-item-has-children[data-beplus-vmn-trigger="toggle"] > a::after {
 		display: none;
+	}
+
+	/* href="#" items: the link itself is the button */
+	[data-beplus-vmn-trigger="link"] > .beplus-vmn-toggle {
+		display: none;
+	}
+
+	.beplus-vmn-toggle {
+		-webkit-appearance: none;
+		appearance: none;
+		position: relative;
+		z-index: 1;
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		width: 1.25em;
+		height: 1.5em;
+		margin: 0;
+		margin-inline-start: -0.6em;
+		padding: 0;
+		border: 0;
+		border-radius: var(--beplus-vmn-toggle-radius);
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.beplus-vmn-toggle:hover {
+		background-color: var(--beplus-vmn-toggle-hover-bg);
+	}
+
+	.beplus-vmn-toggle:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 0;
+	}
+
+	/* Same small caret as the nav links so the bar looks unchanged */
+	.beplus-vmn-toggle__icon {
+		display: block;
+		box-sizing: border-box;
+		width: 6px;
+		height: 6px;
+		margin-top: 0.25em;
+		border-right: 1.5px solid currentcolor;
+		border-bottom: 1.5px solid currentcolor;
+		opacity: 0.6;
+		transform: rotate(45deg) translateY(-1px);
+		transition: transform 0.2s ease;
+	}
+
+	.beplus-vmn-toggle__icon svg {
+		display: none;
+	}
+
+	.beplus-vmn-toggle[aria-expanded="true"] .beplus-vmn-toggle__icon {
+		transform: rotate(225deg) translateY(-1px);
 	}
 }
 
@@ -236,6 +300,12 @@
 
 	.beplus-vmn-mega-panel__inner .wp-block-columns:not(.is-not-stacked-on-mobile) > .wp-block-column {
 		flex-basis: 100% !important;
+	}
+
+	/* Plain dropdown toggles are desktop only (the drawer lists sub-menus
+	   inline). Two classes so it outranks the .beplus-vmn-toggle rule below. */
+	.beplus-vmn-toggle.beplus-vmn-toggle--submenu {
+		display: none;
 	}
 
 	/* Accordion toggle (themes without their own control) */

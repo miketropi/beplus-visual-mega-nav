@@ -32,6 +32,10 @@
 	visibility: visible;
 	opacity: 1;
 	transform: translateX(0);
+
+	/* Become visible at once on open so focus can move into the drawer
+	   (a still-hidden portal silently rejects focus()). */
+	transition: visibility 0s, opacity 0.35s ease, transform 0.35s ease;
 }
 
 /* ---------- Portal close button ---------- */

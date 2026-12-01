@@ -19,6 +19,24 @@
 	const ENHANCED_ATTR = 'data-beplus-vmn-enhanced';
 	const ARIA_EXPANDED = 'aria-expanded';
 
+	/** Top-level plain dropdown parents (classic sub-menu, no mega panel). */
+	const DROPDOWN_ITEMS =
+		'.beplus-nav-menu > li.menu-item-has-children:not(.has-mega-menu)';
+	const DROPDOWN_ATTR = 'data-beplus-vmn-dropdown';
+	const SUBMENU_CLASS = 'sub-menu';
+
+	/** Every top-level item that discloses a panel (mega panel or sub-menu). */
+	const DISCLOSURE_ITEMS = `${MEGA_ITEMS}, [${DROPDOWN_ATTR}]`;
+
+	/** Which control owns aria-expanded on desktop: "toggle" button or "link" (href="#"). */
+	const TRIGGER_ATTR = 'data-beplus-vmn-trigger';
+
+	/** Delay before a hover-opened panel closes, so the pointer can travel into it. */
+	const HOVER_CLOSE_DELAY = 200;
+
+	const FOCUSABLE =
+		'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 	/** Accordion mode — mobile only (<768px). */
 	const ACCORDION_MQ = window.matchMedia('(max-width: 767px)');
 
@@ -46,6 +64,29 @@
 	}
 
 	/**
+	 * Whether the desktop flyout behaviour (hover / disclosure) applies.
+	 *
+	 * @return {boolean} True at the desktop breakpoint.
+	 */
+	function isDesktopMode() {
+		return !isAccordionMode() && !isOffcanvasMode();
+	}
+
+	/**
+	 * Whether a trigger link has no real destination (href="#" or empty).
+	 *
+	 * @param {HTMLElement|null} link Trigger link.
+	 * @return {boolean} True when the link only acts as a button.
+	 */
+	function isHashLink(link) {
+		if (!link) {
+			return false;
+		}
+		const href = link.getAttribute('href');
+		return href === null || href === '' || href === '#';
+	}
+
+	/**
 	 * Get the cached panel element for a mega menu item.
 	 *
 	 * @param {HTMLElement} item The .has-mega-menu element.
@@ -56,13 +97,96 @@
 			return item._snapPanel;
 		}
 
-		const panel = item.querySelector(`:scope > .${PANEL_CLASS}`);
+		const panel = item.hasAttribute(DROPDOWN_ATTR)
+			? item.querySelector(`:scope > .${SUBMENU_CLASS}`)
+			: item.querySelector(`:scope > .${PANEL_CLASS}`);
 		if (panel instanceof HTMLElement) {
 			item._snapPanel = panel;
 			return panel;
 		}
 
 		return null;
+	}
+
+	/**
+	 * Get the disclosure toggle button of an item (injected or theme provided).
+	 *
+	 * @param {HTMLElement} item Menu item.
+	 * @return {HTMLElement|null} Toggle element, or null.
+	 */
+	function getToggle(item) {
+		return (
+			item.querySelector(`:scope > .${TOGGLE_CLASS}`) ||
+			item.querySelector(':scope > .nextora-submenu-toggle')
+		);
+	}
+
+	/**
+	 * Get the control that owns the disclosure state and receives focus back.
+	 *
+	 * Desktop: href="#" links act as the button themselves; otherwise the
+	 * visible toggle button. Falls back to the link.
+	 *
+	 * @param {HTMLElement} item Menu item.
+	 * @return {HTMLElement|null} Trigger control.
+	 */
+	function getTrigger(item) {
+		const link = getLink(item);
+
+		if (link && isHashLink(link) && isDesktopMode()) {
+			return link;
+		}
+
+		const toggle = getToggle(item);
+
+		if (
+			toggle instanceof HTMLElement &&
+			window.getComputedStyle(toggle).display !== 'none'
+		) {
+			return toggle;
+		}
+
+		return link;
+	}
+
+	/**
+	 * Keep aria-expanded in sync on every control of an item.
+	 *
+	 * @param {HTMLElement} item Menu item.
+	 * @param {boolean}     open Open state.
+	 */
+	function setExpanded(item, open) {
+		const value = open ? 'true' : 'false';
+		const link = getLink(item);
+		const toggle = getToggle(item);
+
+		toggle?.setAttribute(ARIA_EXPANDED, value);
+
+		if (link && isHashLink(link)) {
+			link.setAttribute(ARIA_EXPANDED, value);
+		}
+	}
+
+	/**
+	 * Move focus to the first focusable element inside a panel.
+	 *
+	 * @param {HTMLElement|null} panel Panel element.
+	 */
+	function focusFirstIn(panel) {
+		if (!panel) {
+			return;
+		}
+
+		const first = Array.from(panel.querySelectorAll(FOCUSABLE)).find(
+			(el) =>
+				el instanceof HTMLElement &&
+				window.getComputedStyle(el).visibility !== 'hidden' &&
+				window.getComputedStyle(el).display !== 'none'
+		);
+
+		if (first instanceof HTMLElement) {
+			first.focus();
+		}
 	}
 
 	/**
@@ -487,7 +611,10 @@
 		initAnimatedLists(document);
 		syncActiveMenuItems();
 
-		if (!document.querySelector(MEGA_ITEMS)) {
+		if (
+			!document.querySelector(MEGA_ITEMS) &&
+			!document.querySelector(DROPDOWN_ITEMS)
+		) {
 			return;
 		}
 
@@ -529,17 +656,14 @@
 			document.fonts.ready.then(repositionAll);
 		}
 
-		// If user was already hovering on a mega item before JS finished initializing, trigger animations smoothly
-		document.querySelectorAll(MEGA_ITEMS).forEach((item) => {
-			if (item instanceof HTMLElement && item.matches(':hover')) {
-				currentHoveredMegaItem = item;
-				const panel = getPanel(item);
-				if (panel) {
-					positionCustomPanel(item, panel);
-					triggerListAnimations(panel);
+		// If user was already hovering on an item before JS finished initializing, open it as a hover panel
+		if (isDesktopMode()) {
+			document.querySelectorAll(DISCLOSURE_ITEMS).forEach((item) => {
+				if (item instanceof HTMLElement && item.matches(':hover')) {
+					handleItemPointerEnter(item);
 				}
-			}
-		});
+			});
+		}
 	}
 
 	/**
@@ -550,19 +674,27 @@
 	function enhanceItems(root) {
 		initAnimatedLists(root);
 
-		root.querySelectorAll(MEGA_ITEMS).forEach((item) => {
+		root.querySelectorAll(DROPDOWN_ITEMS).forEach((item) => {
+			if (item.querySelector(`:scope > .${SUBMENU_CLASS}`)) {
+				item.setAttribute(DROPDOWN_ATTR, 'true');
+			}
+		});
+
+		root.querySelectorAll(DISCLOSURE_ITEMS).forEach((item) => {
 			if (!(item instanceof HTMLElement)) {
 				return;
 			}
 
-			if (item.hasAttribute(ENHANCED_ATTR)) {
+			// Deep clones (mobile portal) copy the attribute but not the cached
+			// refs, and their ids are rewritten: set them up again.
+			if (item.hasAttribute(ENHANCED_ATTR) && item._snapPanel) {
 				return;
 			}
 
 			setupItem(item);
 
 			const panel = getPanel(item);
-			if (panel) {
+			if (panel && panel.classList.contains(PANEL_CLASS)) {
 				if (panel.getAttribute('data-width') === 'custom') {
 					positionCustomPanel(item, panel);
 				}
@@ -615,8 +747,12 @@
 	function bindDelegatedEvents() {
 		document.addEventListener('keydown', (e) => {
 			if (e.key === 'Escape') {
+				// closePanel() hands focus back to the trigger when it was inside a panel.
 				closeAll();
+				return;
 			}
+
+			handleTriggerKeydown(e);
 		});
 
 		document.addEventListener(
@@ -645,31 +781,37 @@
 
 				const snapToggle = target.closest(`.${TOGGLE_CLASS}`);
 				if (snapToggle) {
-					const megaItem = snapToggle.closest(MEGA_ITEMS);
+					const megaItem = snapToggle.closest(DISCLOSURE_ITEMS);
 					if (megaItem instanceof HTMLElement) {
 						e.preventDefault();
 						e.stopPropagation();
-						toggleAccordion(megaItem, snapToggle);
+						if (isDesktopMode()) {
+							// detail === 0: activated with Enter / Space, not a pointer.
+							activateDesktopItem(megaItem, e.detail === 0);
+						} else {
+							toggleAccordion(megaItem, snapToggle);
+						}
 						return;
 					}
 				}
 
-				const link = target.closest(`${MEGA_ITEMS} > a`);
-				if (link) {
-					const megaItem = link.closest(MEGA_ITEMS);
-					const panel =
-						megaItem instanceof HTMLElement
-							? getPanel(megaItem)
-							: null;
+				const link = target.closest('a');
+				const linkItem = link?.parentElement;
+				if (
+					linkItem instanceof HTMLElement &&
+					linkItem.matches(DISCLOSURE_ITEMS) &&
+					getLink(linkItem) === link
+				) {
+					const panel = getPanel(linkItem);
 
-					if (megaItem instanceof HTMLElement && panel) {
-						handleLinkClick(e, megaItem, panel, link);
+					if (panel) {
+						handleLinkClick(e, linkItem, panel, link);
 						return;
 					}
 				}
 
 				if (
-					!target.closest(MEGA_ITEMS) &&
+					!target.closest(DISCLOSURE_ITEMS) &&
 					!target.closest(`.${PANEL_CLASS}`)
 				) {
 					closeAll();
@@ -686,22 +828,24 @@
 				}
 
 				const related = e.relatedTarget;
-				if (!(related instanceof Node)) {
+				const origin = e.target;
+				if (!(related instanceof Node) || !(origin instanceof Node)) {
 					return;
 				}
 
-				document.querySelectorAll(`${MEGA_ITEMS}`).forEach((item) => {
+				document.querySelectorAll(DISCLOSURE_ITEMS).forEach((item) => {
 					if (!(item instanceof HTMLElement)) {
-						return;
-					}
-
-					if (item.contains(related)) {
 						return;
 					}
 
 					const panel = getPanel(item);
 
-					if (panel && panel.contains(related)) {
+					// Only the item that is losing focus may close.
+					if (!item.contains(origin) && !panel?.contains(origin)) {
+						return;
+					}
+
+					if (item.contains(related) || panel?.contains(related)) {
 						return;
 					}
 
@@ -718,7 +862,7 @@
 		document.addEventListener(
 			'mouseenter',
 			(e) => {
-				if (isAccordionMode() || isOffcanvasMode()) {
+				if (!isDesktopMode()) {
 					return;
 				}
 
@@ -727,40 +871,21 @@
 					return;
 				}
 
-				const megaItem = target.closest(MEGA_ITEMS);
-				if (!megaItem || !(megaItem instanceof HTMLElement)) {
-					if (currentHoveredMegaItem) {
-						const prevPanel = getPanel(currentHoveredMegaItem);
-						if (prevPanel) {
-							resetListAnimations(prevPanel);
-						}
-						currentHoveredMegaItem = null;
-					}
+				const megaItem = target.closest(DISCLOSURE_ITEMS);
+				if (megaItem instanceof HTMLElement) {
+					handleItemPointerEnter(megaItem);
 					return;
 				}
 
-				// If already hovering inside the same mega menu item or its panel, do not re-trigger animations
-				if (megaItem === currentHoveredMegaItem) {
-					return;
+				// Hovering a plain sibling (e.g. a simple link) closes open panels at once.
+				if (
+					target.matches('li') &&
+					target.parentElement?.querySelector(
+						`:scope > :is(${DISCLOSURE_ITEMS})`
+					)
+				) {
+					closeAll();
 				}
-
-				// Switching from another mega item
-				if (currentHoveredMegaItem) {
-					const prevPanel = getPanel(currentHoveredMegaItem);
-					if (prevPanel) {
-						resetListAnimations(prevPanel);
-					}
-				}
-
-				currentHoveredMegaItem = megaItem;
-
-				const panel = getPanel(megaItem);
-				if (panel) {
-					positionCustomPanel(megaItem, panel);
-					triggerListAnimations(panel);
-				}
-
-				closeAllExcept(megaItem);
 			},
 			true
 		);
@@ -768,30 +893,185 @@
 		document.addEventListener(
 			'mouseleave',
 			(e) => {
-				if (isAccordionMode() || isOffcanvasMode()) {
+				if (!isDesktopMode()) {
 					return;
 				}
 
-				if (!currentHoveredMegaItem) {
+				const target = e.target;
+				if (
+					!(target instanceof HTMLElement) ||
+					!target.matches(DISCLOSURE_ITEMS)
+				) {
 					return;
 				}
 
 				const related = e.relatedTarget;
-				// Only reset when mouse truly exits currentHoveredMegaItem completely
-				if (
-					!related ||
-					!(related instanceof Node) ||
-					!currentHoveredMegaItem.contains(related)
-				) {
-					const panel = getPanel(currentHoveredMegaItem);
-					if (panel) {
-						resetListAnimations(panel);
-					}
+				if (related instanceof Node && target.contains(related)) {
+					return;
+				}
+
+				if (currentHoveredMegaItem === target) {
 					currentHoveredMegaItem = null;
 				}
+
+				scheduleHoverClose(target);
 			},
 			true
 		);
+	}
+
+	/**
+	 * Pointer entered a top-level item (or its panel): open it, close the others.
+	 *
+	 * @param {HTMLElement} item Menu item.
+	 */
+	function handleItemPointerEnter(item) {
+		clearTimeout(item._beplusVmnCloseTimer);
+		item._beplusVmnCloseTimer = null;
+
+		if (item === currentHoveredMegaItem) {
+			return;
+		}
+
+		currentHoveredMegaItem = item;
+		closeAllExcept(item);
+
+		const panel = getPanel(item);
+		const link = getLink(item);
+
+		if (panel && link && !panel.classList.contains(OPEN_CLASS)) {
+			openPanel(panel, link, item);
+			item._beplusVmnHoverOpen = true;
+		}
+	}
+
+	/**
+	 * Close a hover-opened panel after a short delay (cancelled on re-enter).
+	 *
+	 * @param {HTMLElement} item Menu item.
+	 */
+	function scheduleHoverClose(item) {
+		clearTimeout(item._beplusVmnCloseTimer);
+
+		item._beplusVmnCloseTimer = setTimeout(() => {
+			item._beplusVmnCloseTimer = null;
+
+			const panel = getPanel(item);
+			const link = getLink(item);
+
+			if (
+				!item._beplusVmnHoverOpen ||
+				!panel ||
+				!link ||
+				!panel.classList.contains(OPEN_CLASS)
+			) {
+				return;
+			}
+
+			// Keep it open while the keyboard user is working inside the panel.
+			if (panel.contains(document.activeElement)) {
+				return;
+			}
+
+			closePanel(panel, link, item);
+		}, HOVER_CLOSE_DELAY);
+	}
+
+	/**
+	 * Keyboard support on top-level triggers (toggle button or href="#" link).
+	 *
+	 * Enter / Space on a button fire a click (handled in the click listener).
+	 * Space on an href="#" link and ArrowDown on any trigger are handled here.
+	 *
+	 * @param {KeyboardEvent} e Keydown event.
+	 */
+	function handleTriggerKeydown(e) {
+		const target = e.target;
+
+		if (
+			!(target instanceof HTMLElement) ||
+			e.altKey ||
+			e.ctrlKey ||
+			e.metaKey
+		) {
+			return;
+		}
+
+		const item = target.parentElement;
+		if (!(item instanceof HTMLElement) || !item.matches(DISCLOSURE_ITEMS)) {
+			return;
+		}
+
+		const link = getLink(item);
+		const toggle = getToggle(item);
+
+		if (target !== link && target !== toggle) {
+			return;
+		}
+
+		if (e.key === ' ' && target === link && isHashLink(link)) {
+			e.preventDefault();
+
+			if (isDesktopMode()) {
+				activateDesktopItem(item, true);
+			} else if (!item.hasAttribute(DROPDOWN_ATTR)) {
+				toggleAccordion(item, toggle);
+			}
+			return;
+		}
+
+		if (e.key === 'ArrowDown' && isDesktopMode()) {
+			e.preventDefault();
+
+			const panel = getPanel(item);
+			if (!panel || !link) {
+				return;
+			}
+
+			if (!panel.classList.contains(OPEN_CLASS)) {
+				closeAllExcept(item);
+				openPanel(panel, link, item);
+			}
+
+			item._beplusVmnHoverOpen = false;
+			focusFirstIn(panel);
+		}
+	}
+
+	/**
+	 * Desktop activation of a trigger (click, Enter or Space).
+	 *
+	 * @param {HTMLElement} item         Menu item.
+	 * @param {boolean}     fromKeyboard Whether a key (not a pointer) activated it.
+	 */
+	function activateDesktopItem(item, fromKeyboard) {
+		const panel = getPanel(item);
+		const link = getLink(item);
+
+		if (!panel || !link) {
+			return;
+		}
+
+		if (panel.classList.contains(OPEN_CLASS)) {
+			// A click on a hover-opened panel pins it instead of closing it.
+			if (item._beplusVmnHoverOpen) {
+				item._beplusVmnHoverOpen = false;
+				if (fromKeyboard) {
+					focusFirstIn(panel);
+				}
+				return;
+			}
+
+			closePanel(panel, link, item);
+			return;
+		}
+
+		closeAll();
+		openPanel(panel, link, item);
+
+		if (fromKeyboard) {
+			focusFirstIn(panel);
+		}
 	}
 
 	/**
@@ -800,7 +1080,7 @@
 	 * @param {HTMLElement} keepItem Menu item to keep open.
 	 */
 	function closeAllExcept(keepItem) {
-		document.querySelectorAll(MEGA_ITEMS).forEach((item) => {
+		document.querySelectorAll(DISCLOSURE_ITEMS).forEach((item) => {
 			if (item === keepItem || !(item instanceof HTMLElement)) {
 				return;
 			}
@@ -819,13 +1099,16 @@
 	}
 
 	/**
-	 * Set up a single mega menu item (ARIA + mobile toggle injection).
+	 * Set up a single top-level item (disclosure ARIA + toggle injection).
 	 *
-	 * @param {HTMLElement} item The li.has-mega-menu element.
+	 * @param {HTMLElement} item The li.has-mega-menu or dropdown parent element.
 	 */
 	function setupItem(item) {
+		const isDropdown = item.hasAttribute(DROPDOWN_ATTR);
 		const link = item.querySelector(':scope > a');
-		const panel = item.querySelector(`:scope > .${PANEL_CLASS}`);
+		const panel = isDropdown
+			? item.querySelector(`:scope > .${SUBMENU_CLASS}`)
+			: item.querySelector(`:scope > .${PANEL_CLASS}`);
 
 		if (!link || !panel) {
 			return;
@@ -836,42 +1119,63 @@
 
 		const panelId =
 			panel.id ||
-			'snap-mega-panel-' +
+			(isDropdown ? 'beplus-vmn-submenu-' : 'snap-mega-panel-') +
 				(item.id || Math.random().toString(36).slice(2, 8));
 
 		panel.id = panelId;
-		link.setAttribute('aria-haspopup', 'true');
-		link.setAttribute(ARIA_EXPANDED, 'false');
-		link.setAttribute('aria-controls', panelId);
+
+		// Disclosure pattern: aria-expanded + aria-controls on the control,
+		// no aria-haspopup (that implies role="menu").
+		link.removeAttribute('aria-haspopup');
+
+		if (isHashLink(link)) {
+			// No destination: the link itself is the disclosure button.
+			link.setAttribute('role', 'button');
+			link.setAttribute(ARIA_EXPANDED, 'false');
+			link.setAttribute('aria-controls', panelId);
+			item.setAttribute(TRIGGER_ATTR, 'link');
+		} else {
+			// Real destination: Enter on the link navigates, the toggle discloses.
+			link.removeAttribute(ARIA_EXPANDED);
+			link.removeAttribute('aria-controls');
+			item.setAttribute(TRIGGER_ATTR, 'toggle');
+		}
 
 		maybeInjectToggle(item, link);
+
+		const toggle = getToggle(item);
+		if (toggle) {
+			toggle.removeAttribute('aria-haspopup');
+			toggle.setAttribute('aria-controls', panelId);
+		}
+
+		setExpanded(item, panel.classList.contains(OPEN_CLASS));
 	}
 
 	/**
-	 * Inject accordion toggle when theme does not provide one (mobile/tablet).
+	 * Inject the disclosure toggle when the theme does not provide one.
 	 *
 	 * @param {HTMLElement} item Menu item.
 	 * @param {HTMLElement} link Trigger link.
 	 */
 	function maybeInjectToggle(item, link) {
-		if (item.querySelector(`:scope > .${TOGGLE_CLASS}`)) {
+		if (getToggle(item)) {
 			return;
 		}
 
-		if (item.querySelector(':scope > .nextora-submenu-toggle')) {
-			return;
-		}
-
+		const isDropdown = item.hasAttribute(DROPDOWN_ATTR);
 		const toggle = document.createElement('button');
 		toggle.type = 'button';
-		toggle.className = TOGGLE_CLASS;
+		toggle.className = isDropdown
+			? `${TOGGLE_CLASS} ${TOGGLE_CLASS}--submenu`
+			: TOGGLE_CLASS;
 		toggle.setAttribute('aria-expanded', 'false');
-		toggle.setAttribute('aria-haspopup', 'true');
 
 		const label = link.textContent?.trim() || '';
+		const kind = isDropdown ? 'submenu' : 'mega menu';
 		toggle.setAttribute(
 			'aria-label',
-			label ? `Toggle mega menu for ${label}` : 'Toggle mega menu'
+			label ? `Toggle ${kind} for ${label}` : `Toggle ${kind}`
 		);
 
 		toggle.innerHTML =
@@ -892,45 +1196,26 @@
 	 * @param {HTMLElement} link  Trigger link.
 	 */
 	function handleLinkClick(e, item, panel, link) {
-		if (!isAccordionMode() && !isOffcanvasMode()) {
-			const href = link.getAttribute('href');
-
-			if (href && href !== '#') {
+		if (isDesktopMode()) {
+			if (!isHashLink(link)) {
 				return;
 			}
 
 			e.preventDefault();
-			toggleFlyout(item, panel, link);
+			// detail === 0: activated with Enter, not a pointer.
+			activateDesktopItem(item, e.detail === 0);
+			return;
+		}
+
+		// Plain dropdowns keep the theme / drawer behaviour below desktop.
+		if (item.hasAttribute(DROPDOWN_ATTR)) {
 			return;
 		}
 
 		// Accordion / off-canvas: link navigates; panel opens via toggle button only.
-		if (
-			link.getAttribute('href') === '#' ||
-			link.getAttribute('href') === ''
-		) {
+		if (isHashLink(link)) {
 			e.preventDefault();
-			const toggle =
-				item.querySelector(`:scope > .${TOGGLE_CLASS}`) ||
-				item.querySelector(':scope > .nextora-submenu-toggle');
-			toggleAccordion(item, toggle);
-		}
-	}
-
-	/**
-	 * Toggle desktop flyout panel.
-	 *
-	 * @param {HTMLElement} item  Menu item.
-	 * @param {HTMLElement} panel Panel element.
-	 * @param {HTMLElement} link  Trigger link.
-	 */
-	function toggleFlyout(item, panel, link) {
-		const isOpen = panel.classList.contains(OPEN_CLASS);
-
-		closeAll();
-
-		if (!isOpen) {
-			openPanel(panel, link, item);
+			toggleAccordion(item, getToggle(item));
 		}
 	}
 
@@ -941,6 +1226,10 @@
 	 * @param {HTMLElement|null} toggle Toggle control, if any.
 	 */
 	function toggleAccordion(item, toggle) {
+		if (item.hasAttribute(DROPDOWN_ATTR)) {
+			return;
+		}
+
 		const panel = getPanel(item);
 		const link = getLink(item);
 
@@ -984,9 +1273,7 @@
 
 				const panel = getPanel(sibling);
 				const link = getLink(sibling);
-				const toggle =
-					sibling.querySelector(`:scope > .${TOGGLE_CLASS}`) ||
-					sibling.querySelector(':scope > .nextora-submenu-toggle');
+				const toggle = getToggle(sibling);
 
 				if (panel && link) {
 					closePanel(panel, link, sibling);
@@ -1007,10 +1294,10 @@
 		positionCustomPanel(item, panel);
 		panel.classList.add(OPEN_CLASS);
 		item.classList.add(ACCORDION_CLASS);
-		link.setAttribute(ARIA_EXPANDED, 'true');
+		setExpanded(item, true);
 		triggerListAnimations(panel);
 
-		if (isOffcanvasMode()) {
+		if (isOffcanvasMode() && panel.classList.contains(PANEL_CLASS)) {
 			portalToBody(panel);
 			showOverlay();
 			document.body.style.overflow = 'hidden';
@@ -1025,9 +1312,16 @@
 	 * @param {HTMLElement} item  Menu item.
 	 */
 	function closePanel(panel, link, item) {
+		const active = document.activeElement;
+		const focusWasInPanel =
+			active instanceof HTMLElement && panel.contains(active);
+
 		panel.classList.remove(OPEN_CLASS);
 		item.classList.remove(ACCORDION_CLASS);
-		link.setAttribute(ARIA_EXPANDED, 'false');
+		item._beplusVmnHoverOpen = false;
+		clearTimeout(item._beplusVmnCloseTimer);
+		item._beplusVmnCloseTimer = null;
+		setExpanded(item, false);
 		resetListAnimations(panel);
 
 		if (isAccordionMode() || isOffcanvasMode()) {
@@ -1035,19 +1329,18 @@
 			panel.style.maxWidth = '';
 		}
 
-		if (
-			document.activeElement instanceof HTMLElement &&
-			item.contains(document.activeElement)
-		) {
-			document.activeElement.blur();
-		}
-
 		restoreFromBody(panel);
 
-		const toggle =
-			item.querySelector(`:scope > .${TOGGLE_CLASS}`) ||
-			item.querySelector(':scope > .nextora-submenu-toggle');
-		toggle?.setAttribute(ARIA_EXPANDED, 'false');
+		// The panel is about to be hidden: hand focus back to its trigger
+		// instead of dropping it to <body>.
+		if (focusWasInPanel) {
+			const trigger = getTrigger(item);
+			if (trigger instanceof HTMLElement) {
+				trigger.focus();
+			} else {
+				active.blur();
+			}
+		}
 	}
 
 	/**
@@ -1092,7 +1385,7 @@
 	function closeAll() {
 		currentHoveredMegaItem = null;
 
-		document.querySelectorAll(`${MEGA_ITEMS}`).forEach((item) => {
+		document.querySelectorAll(DISCLOSURE_ITEMS).forEach((item) => {
 			if (!(item instanceof HTMLElement)) {
 				return;
 			}

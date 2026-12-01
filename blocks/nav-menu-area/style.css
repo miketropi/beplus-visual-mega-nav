@@ -123,6 +123,20 @@
 	display: block;
 }
 
+/* Desktop: once frontend.js enhances a top-level dropdown parent it owns the
+   open state (hover with close delay, toggle button, Escape), so aria-expanded
+   always matches the visible sub-menu. */
+@media (min-width: 1024px) {
+
+	.beplus-nav-menu > li.menu-item[data-beplus-vmn-dropdown]:not(.beplus-vmn--open) > .sub-menu {
+		display: none;
+	}
+
+	.beplus-nav-menu > li.menu-item[data-beplus-vmn-dropdown].beplus-vmn--open > .sub-menu {
+		display: block;
+	}
+}
+
 /* ---------- Responsive — mobile vertical menu ---------- */
 @media (max-width: 782px) {
 
