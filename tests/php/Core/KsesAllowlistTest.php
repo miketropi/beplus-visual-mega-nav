@@ -23,8 +23,9 @@ final class KsesAllowlistTest extends TestCase {
 		if ( ! function_exists( 'wp_kses' ) ) {
 			$message = 'wp_kses() unavailable. Set WP_TESTS_DIR or WP_CORE_DIR.';
 
-			// CI must run these tests, never skip them.
-			if ( getenv( 'GITHUB_ACTIONS' ) || getenv( 'BEPLUS_VMN_REQUIRE_KSES' ) ) {
+			// Fail only when this env is set (CI's WP-core job sets it).
+			// Do not key off GITHUB_ACTIONS: php-tests has no WP core yet.
+			if ( getenv( 'BEPLUS_VMN_REQUIRE_KSES' ) ) {
 				$this->fail( $message );
 			}
 
