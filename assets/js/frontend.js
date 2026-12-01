@@ -46,7 +46,7 @@
 	 * @return {boolean} Whether the viewport is in the accordion breakpoint.
 	 */
 	function isAccordionMode() {
-		return ACCORDION_MQ.matches;
+		return ACCORDION_MQ.matches || isDrawerOpen();
 	}
 
 	/** Off-canvas mode — tablet (768px–1023px). */
@@ -60,7 +60,7 @@
 	 * @return {boolean} Whether the viewport is in the off-canvas breakpoint.
 	 */
 	function isOffcanvasMode() {
-		return OFFCANVAS_MQ.matches;
+		return OFFCANVAS_MQ.matches && !isDrawerOpen();
 	}
 
 	/**
@@ -281,6 +281,33 @@
 		panel.style.right = 'auto';
 	}
 
+	/** Mobile drawer root (blocks/beplus-header clone-to-body portal). */
+	const DRAWER_SELECTOR = '.beplus-nav-portal';
+
+	/**
+	 * Whether an element lives inside the mobile drawer. There the tablet
+	 * range uses the inline accordion, not the right-docked off-canvas.
+	 *
+	 * @param {HTMLElement} el Element to test.
+	 * @return {boolean} True when inside the drawer.
+	 */
+	function isInDrawer(el) {
+		return !!el && !!el.closest(DRAWER_SELECTOR);
+	}
+
+	/**
+	 * Whether the mobile drawer is open. While it is (a modal dialog, at
+	 * whatever width the header breakpoint allows, e.g. up to 1024px) its
+	 * mega items use the accordion.
+	 *
+	 * @return {boolean} True when an open drawer exists.
+	 */
+	function isDrawerOpen() {
+		return !!document.querySelector(
+			`${DRAWER_SELECTOR}[data-state="open"]`
+		);
+	}
+
 	/**
 	 * Get or create the backdrop overlay used in off-canvas mode.
 	 *
@@ -302,6 +329,15 @@
 	 * Show the off-canvas backdrop overlay.
 	 */
 	function showOverlay() {
+		// The drawer is its own backdrop; an overlay would cover it.
+		if (
+			document.querySelector(
+				`${DRAWER_SELECTOR} .${PANEL_CLASS}.${OPEN_CLASS}`
+			)
+		) {
+			return;
+		}
+
 		getOrCreateOverlay().classList.add('is-visible');
 	}
 
@@ -823,7 +859,11 @@
 		document.addEventListener(
 			'focusout',
 			(e) => {
-				if (isAccordionMode()) {
+				// Accordions (below 768px and inside the drawer) stay open on blur.
+				if (
+					isAccordionMode() ||
+					(e.target instanceof HTMLElement && isInDrawer(e.target))
+				) {
 					return;
 				}
 
@@ -1349,6 +1389,11 @@
 	 * @param {HTMLElement} panel The panel element.
 	 */
 	function portalToBody(panel) {
+		// Keep drawer panels inside the drawer DOM and its focus trap.
+		if (isInDrawer(panel)) {
+			return;
+		}
+
 		if (panel.parentElement && panel.parentElement !== document.body) {
 			panel._snapOriginalParent = panel.parentElement;
 			panel._snapOriginalNext = panel.nextSibling;

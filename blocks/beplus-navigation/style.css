@@ -18,6 +18,7 @@
 	inset: 0;
 	z-index: 99999;
 	background: var(--beplus-vmn-mega-bg, #fff);
+	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	padding: var(--beplus-vmn-mega-padding, 24px);
@@ -62,6 +63,26 @@
 	background: rgba(0, 0, 0, 0.07);
 	outline: 2px solid currentcolor;
 	outline-offset: 2px;
+}
+
+/* Drawer from 768px: keep Close in view while long accordion panels scroll.
+   Same resting place as the absolute version (16px from top and right),
+   in flow but sticky, taking no extra room above the menu. */
+@media (min-width: 768px) {
+
+	.beplus-nav-portal__close {
+		position: sticky;
+
+		/* Sticky offsets count from inside the 60px top padding: -44px keeps
+		   Close at 16px from the drawer top. */
+		top: -44px;
+		right: auto;
+		box-sizing: border-box;
+		width: max-content;
+		height: 36px;
+		margin: -44px calc(16px - var(--beplus-vmn-mega-padding, 24px)) 8px auto;
+		background: var(--beplus-vmn-mega-bg, #fff);
+	}
 }
 
 /* ---------- Portal inner menu ---------- */

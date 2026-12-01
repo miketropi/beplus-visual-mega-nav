@@ -388,10 +388,12 @@
 	}
 }
 
-/* ---------- Tablet off-canvas (768px–1023px) ---------- */
+/* ---------- Tablet off-canvas (768px–1023px) ----------
+   Not for panels inside the header drawer: those stay the in-flow
+   accordion (see "Mobile drawer at 768px and up" below). */
 @media (min-width: 768px) and (max-width: 1023px) {
 
-	.beplus-vmn-mega-panel {
+	.beplus-vmn-mega-panel:not(.beplus-nav-portal *) {
 		position: fixed;
 		top: 0;
 		right: 0;
@@ -417,8 +419,8 @@
 			visibility var(--beplus-vmn-mega-transition);
 	}
 
-	.beplus-vmn-mega-panel.is-open,
-	.has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel {
+	.beplus-vmn-mega-panel.is-open:not(.beplus-nav-portal *),
+	.has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel:not(.beplus-nav-portal *) {
 		transform: translateX(0) !important;
 		visibility: visible;
 		pointer-events: auto;
@@ -447,6 +449,98 @@
 		opacity: 1;
 		visibility: visible;
 		pointer-events: auto;
+	}
+}
+
+/* ---------- Mobile drawer at 768px and up ----------
+   The header drawer (.beplus-nav-portal) can be shown up to its own
+   breakpoint (Kitebird: 1024px inclusive). Inside it mega panels are the
+   same in-flow accordion as below 768px, never a docked or hover flyout. */
+@media (min-width: 768px) {
+
+	/* The tablet off-canvas rules skip drawer panels, so no !important is
+	   needed here. A custom-width inline width stays capped by its inline
+	   max-width of min(100%, 100vw - 32px); frontend.js clears its own
+	   left / max-width while the drawer is open. */
+	.beplus-nav-portal .beplus-vmn-mega-panel {
+		position: static;
+		z-index: auto;
+		flex: 1 0 100%;
+		width: 100%;
+		max-width: none;
+		max-height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		pointer-events: none;
+		transform: none;
+		box-shadow: none;
+		transition: none;
+	}
+
+	.beplus-nav-portal .beplus-vmn-mega-panel.is-open,
+	.beplus-nav-portal .has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel {
+		max-height: none;
+		overflow: visible;
+		visibility: visible;
+		pointer-events: auto;
+	}
+
+	.beplus-nav-portal .beplus-vmn-mega-panel__inner {
+		padding: var(--beplus-vmn-mega-mobile-padding) 0;
+	}
+}
+
+/* Desktop widths: the drawer row needs the accordion row layout and toggle
+   that the max-width 1023px rules give the narrower drawer. */
+@media (min-width: 1024px) {
+
+	.beplus-nav-portal .has-mega-menu {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+	}
+
+	.beplus-nav-portal .has-mega-menu > a {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		min-width: 0;
+	}
+
+	/* The second selector outranks the nav-menu-area caret
+	   (.beplus-nav-menu .menu-item-has-children > a::after). */
+	.beplus-nav-portal .has-mega-menu > a::after,
+	.beplus-nav-portal .has-mega-menu.menu-item-has-children > a::after {
+		display: none;
+	}
+
+	.beplus-nav-portal .beplus-vmn-mega-panel {
+		opacity: 1;
+	}
+
+	.beplus-nav-portal .beplus-vmn-toggle {
+		-webkit-appearance: none;
+		appearance: none;
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-self: center;
+		align-items: center;
+		justify-content: center;
+		width: var(--beplus-vmn-toggle-size);
+		height: var(--beplus-vmn-toggle-size);
+		margin: 0;
+		margin-inline-start: auto;
+		padding: 0;
+		border: none;
+		border-radius: var(--beplus-vmn-toggle-radius);
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.beplus-nav-portal .beplus-vmn-toggle:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 2px;
 	}
 }
 
