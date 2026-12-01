@@ -21,7 +21,14 @@ final class KsesAllowlistTest extends TestCase {
 		parent::setUp();
 
 		if ( ! function_exists( 'wp_kses' ) ) {
-			$this->markTestSkipped( 'wp_kses() unavailable. Set WP_TESTS_DIR or WP_CORE_DIR.' );
+			$message = 'wp_kses() unavailable. Set WP_TESTS_DIR or WP_CORE_DIR.';
+
+			// CI must run these tests, never skip them.
+			if ( getenv( 'GITHUB_ACTIONS' ) || getenv( 'BEPLUS_VMN_REQUIRE_KSES' ) ) {
+				$this->fail( $message );
+			}
+
+			$this->markTestSkipped( $message );
 		}
 	}
 
@@ -111,6 +118,55 @@ final class KsesAllowlistTest extends TestCase {
 		$out = KsesAllowlist::sanitize( '<svg><use xlink:href="javascript:alert(1)"/></svg>' );
 
 		$this->assertStringNotContainsString( 'xlink:href', $out );
+	}
+
+	public function test_javascript_srcset_candidates_are_removed(): void {
+		$html = '<img src="a.jpg" srcset="javascript:alert(1) 1x" alt="">'
+			. '<img src="b.jpg" srcset=" JaVaScRiPt:alert(2) 1x, java&#x09;script:alert(3) 2x" alt="">'
+			. '<img src="c.jpg" srcset="&#106;avascript:alert(4) 1x" alt="">'
+			. '<picture><source srcset="javascript:alert(5)" type="image/webp"><img src="d.jpg" alt=""></picture>';
+
+		$out = KsesAllowlist::sanitize( $html );
+
+		$this->assertStringNotContainsString( 'srcset', $out );
+		$this->assertStringNotContainsStringIgnoringCase( 'script:', $out );
+		$this->assertStringContainsString( '<img src="a.jpg"', $out );
+		$this->assertMatchesRegularExpression( '#<source\s+type="image/webp">#', $out );
+	}
+
+	public function test_data_srcset_candidates_are_removed(): void {
+		$html = '<picture><source srcset="data:image/svg+xml,%3Csvg%20onload%3Dalert(1)%3E 1x" type="image/svg+xml">'
+			. '<source srcset="DaTa:image/png;base64,AAAA 1x, data&#58;text/html,x 2x">'
+			. '<img src="e.jpg" srcset="data:image/svg+xml;base64,PHN2Zz4= 2x" alt=""></picture>';
+
+		$out = KsesAllowlist::sanitize( $html );
+
+		$this->assertStringNotContainsString( 'srcset', $out );
+		$this->assertStringNotContainsStringIgnoringCase( 'data:', $out );
+		$this->assertStringNotContainsStringIgnoringCase( 'data&#58;', $out );
+		$this->assertStringContainsString( '<img src="e.jpg"', $out );
+	}
+
+	public function test_only_unsafe_srcset_candidates_are_removed(): void {
+		$html = '<img src="f.jpg" srcset="https://cdn.example.com/f-800.jpg?w=800&amp;q=80 800w, javascript:alert(1) 900w, /wp-content/uploads/f-1200.jpg 1200w, data:image/png;base64,AAAA 1300w, f-1600.jpg 1600w" sizes="100vw" alt="">'
+			. '<picture><source srcset="http://example.com/g.webp 1x, data:image/webp;base64,AAAA 2x" type="image/webp"><img src="g.jpg" alt=""></picture>';
+
+		$out = KsesAllowlist::sanitize( $html );
+
+		$this->assertStringContainsString( 'srcset="https://cdn.example.com/f-800.jpg?w=800&amp;q=80 800w, /wp-content/uploads/f-1200.jpg 1200w, f-1600.jpg 1600w"', $out );
+		$this->assertStringContainsString( '<source srcset="http://example.com/g.webp 1x" type="image/webp">', $out );
+		$this->assertStringNotContainsStringIgnoringCase( 'javascript:', $out );
+		$this->assertStringNotContainsStringIgnoringCase( 'data:', $out );
+	}
+
+	public function test_safe_srcset_is_unchanged(): void {
+		$html = '<picture><source srcset="https://example.com/h.avif 1x, //example.com/h@2x.avif 2x" type="image/avif">'
+			. '<img src="h.jpg" srcset="../uploads/h.jpg 1x, h@2x.jpg 2x" alt=""></picture>';
+
+		$out = KsesAllowlist::sanitize( $html );
+
+		$this->assertStringContainsString( '<source srcset="https://example.com/h.avif 1x, //example.com/h@2x.avif 2x" type="image/avif">', $out );
+		$this->assertStringContainsString( 'srcset="../uploads/h.jpg 1x, h@2x.jpg 2x"', $out );
 	}
 
 	public function test_allowed_html_is_filterable(): void {

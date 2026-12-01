@@ -41,7 +41,9 @@ if ( file_exists( $beplus_vmn_tests_dir . '/includes/functions.php' ) ) {
 		define( 'WPINC', 'wp-includes' );
 
 		$beplus_vmn_core_files = [
+			'compat-utf8.php',
 			'compat.php',
+			'utf8.php',
 			'plugin.php',
 			'formatting.php',
 			'functions.php',

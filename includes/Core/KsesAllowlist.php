@@ -47,6 +47,13 @@ final class KsesAllowlist {
 	private const ARIA_TAGS = [ 'a', 'button', 'nav', 'div', 'span', 'ul', 'li', 'img', 'header', 'section', 'figure', 'picture' ];
 
 	/**
+	 * Tags whose `srcset` candidates are protocol-checked after `wp_kses()`.
+	 *
+	 * @var list<string>
+	 */
+	private const SRCSET_TAGS = [ 'img', 'source' ];
+
+	/**
 	 * Presentation attributes shared by every SVG element.
 	 *
 	 * Keys are lowercase because `wp_kses()` lowercases attribute names
@@ -205,6 +212,146 @@ final class KsesAllowlist {
 	 * @return string
 	 */
 	public static function sanitize( string $html ): string {
-		return wp_kses( $html, self::allowed_html() );
+		$allowed = self::allowed_html();
+
+		if ( ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			// WordPress < 6.2: srcset cannot be checked below, so drop it.
+			foreach ( self::SRCSET_TAGS as $tag ) {
+				if ( isset( $allowed[ $tag ] ) && is_array( $allowed[ $tag ] ) ) {
+					unset( $allowed[ $tag ]['srcset'] );
+				}
+			}
+
+			return wp_kses( $html, $allowed );
+		}
+
+		return self::filter_srcset( wp_kses( $html, $allowed ) );
+	}
+
+	/**
+	 * Protocol-check every `srcset` candidate on `img` and `source`.
+	 *
+	 * `srcset` is not one of `wp_kses_uri_attributes()`, so `wp_kses()`
+	 * leaves its URLs untouched. A candidate is kept only when
+	 * `wp_kses_bad_protocol()` returns its URL unchanged, which rejects
+	 * `javascript:`, `data:` and other protocols outside
+	 * `wp_allowed_protocols()` (also when obfuscated with entities,
+	 * whitespace or case) and keeps http(s) and relative URLs. The
+	 * attribute is removed when no candidate is left.
+	 *
+	 * @param string $html HTML already filtered by `wp_kses()`.
+	 * @return string
+	 */
+	private static function filter_srcset( string $html ): string {
+		if ( false === stripos( $html, 'srcset' ) ) {
+			return $html;
+		}
+
+		$processor = new \WP_HTML_Tag_Processor( $html );
+
+		while ( $processor->next_tag() ) {
+			if ( ! in_array( strtolower( (string) $processor->get_tag() ), self::SRCSET_TAGS, true ) ) {
+				continue;
+			}
+
+			$srcset = $processor->get_attribute( 'srcset' );
+			if ( null === $srcset ) {
+				continue;
+			}
+
+			$safe = is_string( $srcset ) ? self::safe_srcset( $srcset ) : '';
+
+			if ( '' === $safe ) {
+				$processor->remove_attribute( 'srcset' );
+			} elseif ( $safe !== $srcset ) {
+				$processor->set_attribute( 'srcset', $safe );
+			}
+		}
+
+		return $processor->get_updated_html();
+	}
+
+	/**
+	 * Return the `srcset` value with unsafe candidates removed.
+	 *
+	 * Candidates are split the way browsers do (HTML "parse a srcset
+	 * attribute"): the URL runs to the next whitespace, a trailing comma
+	 * ends the candidate, otherwise descriptors run to the next comma
+	 * outside parentheses. The value is returned unchanged when every
+	 * candidate is safe.
+	 *
+	 * @param string $srcset Decoded attribute value.
+	 * @return string Safe value, or '' when no candidate is left.
+	 */
+	private static function safe_srcset( string $srcset ): string {
+		$whitespace = " \t\n\r\f";
+		$length     = strlen( $srcset );
+		$position   = 0;
+		$kept       = [];
+		$dropped    = false;
+
+		while ( $position < $length ) {
+			$position += strspn( $srcset, $whitespace . ',', $position );
+			if ( $position >= $length ) {
+				break;
+			}
+
+			$url_length  = strcspn( $srcset, $whitespace, $position );
+			$url         = substr( $srcset, $position, $url_length );
+			$position   += $url_length;
+			$descriptors = '';
+
+			if ( str_ends_with( $url, ',' ) ) {
+				$url = rtrim( $url, ',' );
+			} else {
+				$start     = $position;
+				$in_parens = false;
+
+				while ( $position < $length ) {
+					$char = $srcset[ $position ];
+					if ( '(' === $char ) {
+						$in_parens = true;
+					} elseif ( ')' === $char ) {
+						$in_parens = false;
+					} elseif ( ',' === $char && ! $in_parens ) {
+						break;
+					}
+					++$position;
+				}
+
+				$descriptors = trim( substr( $srcset, $start, $position - $start ), $whitespace );
+			}
+
+			if ( '' !== $url && self::valid_descriptors( $descriptors ) && wp_kses_bad_protocol( $url, wp_allowed_protocols() ) === $url ) {
+				$kept[] = '' === $descriptors ? $url : $url . ' ' . $descriptors;
+			} else {
+				$dropped = true;
+			}
+		}
+
+		return $dropped ? implode( ', ', $kept ) : trim( $srcset, $whitespace );
+	}
+
+	/**
+	 * Whether srcset descriptors are empty or only width / height /
+	 * density tokens (`800w`, `600h`, `1.5x`). Browsers ignore a candidate
+	 * with any other descriptor, so it is dropped here too (for example
+	 * `java<TAB>script:alert(1)` parses as URL `java` plus a junk token).
+	 *
+	 * @param string $descriptors Space separated descriptors.
+	 * @return bool
+	 */
+	private static function valid_descriptors( string $descriptors ): bool {
+		if ( '' === $descriptors ) {
+			return true;
+		}
+
+		foreach ( preg_split( '/[ \t\n\r\f]+/', $descriptors ) ?: [] as $token ) {
+			if ( ! preg_match( '/^(?:\d+[wh]|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?x)$/i', $token ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }
