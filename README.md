@@ -4,7 +4,7 @@ Tags: mega-menu, gutenberg, navigation, block-editor, menu-builder
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.0.26
+Stable tag: 0.0.27
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -233,6 +233,13 @@ Those two blocks read WooCommerce data and show a notice when WooCommerce is not
 6. The **BePlus Header Inline — Logo / Menu / Toggle** pattern in the Site Editor.
 
 == Changelog ==
+
+= 0.0.27 =
+
+* Header and navigation blocks now keep SVG, `picture` / `source`, and ARIA attributes when printed, while `script` tags and `javascript:` URLs are still stripped.
+* Improved keyboard access and ARIA for top-level mega menus and dropdowns.
+* Mega panels now open inside the header drawer on tablets from 768px to 1023px.
+* Drawer toggles and the Close button now have 44px tap targets and `touch-action: manipulation`.
 
 = 0.0.25 =
 
