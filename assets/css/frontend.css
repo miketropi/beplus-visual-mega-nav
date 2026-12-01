@@ -195,6 +195,7 @@
 		font: inherit;
 		line-height: 1;
 		cursor: pointer;
+		touch-action: manipulation;
 	}
 
 	.beplus-vmn-toggle:hover {
@@ -331,10 +332,23 @@
 		line-height: 1;
 		cursor: pointer;
 		flex-shrink: 0;
+		position: relative;
+		touch-action: manipulation;
 		transition:
 			background-color 0.15s ease,
 			border-color 0.15s ease,
 			transform 0.15s ease;
+	}
+
+	/* Tap target of at least 44x44px without changing the toggle size. */
+	.beplus-vmn-toggle::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
 	}
 
 	.beplus-vmn-toggle:hover,
@@ -536,6 +550,19 @@
 		background: transparent;
 		color: inherit;
 		cursor: pointer;
+		position: relative;
+		touch-action: manipulation;
+	}
+
+	/* Tap target of at least 44x44px, as below 1024px. */
+	.beplus-nav-portal .beplus-vmn-toggle::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
 	}
 
 	.beplus-nav-portal .beplus-vmn-toggle:focus-visible {
