@@ -289,6 +289,10 @@ Those two blocks read WooCommerce data and show a notice when WooCommerce is not
 
 == Upgrade Notice ==
 
+= 0.0.27 =
+
+Header and navigation output now uses a stricter, documented allowlist; extend it with the beplus_vmn_allowed_html filter if custom markup is stripped.
+
 = 0.0.25 =
 
 Adds the Menu List and Menu Item blocks plus new panel width and position settings. Existing mega menus keep working without changes.
