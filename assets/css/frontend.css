@@ -169,6 +169,14 @@
 		display: none;
 	}
 
+	/* The caret button sits right after the link text, so the link drops
+	   its end padding instead of the button overlapping it. The second
+	   selector outranks .beplus-nav-menu .menu-item > a. */
+	[data-beplus-vmn-trigger="toggle"] > a,
+	.beplus-nav-menu .menu-item[data-beplus-vmn-trigger="toggle"] > a {
+		padding-inline-end: 0;
+	}
+
 	/* href="#" items: the link itself is the button */
 	[data-beplus-vmn-trigger="link"] > .beplus-vmn-toggle {
 		display: none;
@@ -183,10 +191,11 @@
 		flex: 0 0 auto;
 		align-items: center;
 		justify-content: center;
-		width: 1.25em;
-		height: 1.5em;
+
+		/* At least 24x24px (WCAG 2.5.8 target size), beside the link. */
+		width: max(1.5em, 24px);
+		height: max(1.5em, 24px);
 		margin: 0;
-		margin-inline-start: -0.6em;
 		padding: 0;
 		border: 0;
 		border-radius: var(--beplus-vmn-toggle-radius);
