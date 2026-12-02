@@ -164,17 +164,38 @@
 
 	/* The second selector outranks the nav-menu-area caret
 	   (.beplus-nav-menu .menu-item-has-children > a::after). */
-	[data-beplus-vmn-trigger="toggle"] > a::after,
-	.beplus-nav-menu .menu-item-has-children[data-beplus-vmn-trigger="toggle"] > a::after {
+	/* Only in toggle mode: the toggle icon replaces the link caret. In the
+	   default link mode the link caret stays and the toggle icon is hidden. The
+	   third selector outranks theme carets such as
+	   .nextora-header-menu .menu-item-has-children:hover > a::after. */
+	.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after,
+	.beplus-nav-menu .menu-item-has-children.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after,
+	li.menu-item.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after {
 		display: none;
 	}
 
 	/* The caret button sits right after the link text, so the link drops
 	   its end padding instead of the button overlapping it. The second
 	   selector outranks .beplus-nav-menu .menu-item > a. */
-	[data-beplus-vmn-trigger="toggle"] > a,
-	.beplus-nav-menu .menu-item[data-beplus-vmn-trigger="toggle"] > a {
+	.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a,
+	.beplus-nav-menu .menu-item.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a {
 		padding-inline-end: 0;
+	}
+
+	/* Link mode (default, same look as 0.0.26): the link keeps its padding and
+	   caret. The toggle stays a real, focusable button (24x24, aria-expanded)
+	   laid over the end of the link, with its icon hidden, so the layout does
+	   not change and nothing functional is lost. */
+	.beplus-vmn-indicator--link > .beplus-vmn-toggle {
+		margin-inline-start: calc(-1 * max(1.5em, 24px));
+	}
+
+	.beplus-vmn-indicator--link > .beplus-vmn-toggle:hover {
+		background-color: transparent;
+	}
+
+	.beplus-vmn-indicator--link > .beplus-vmn-toggle .beplus-vmn-toggle__icon {
+		visibility: hidden;
 	}
 
 	/* href="#" items: the link itself is the button */
