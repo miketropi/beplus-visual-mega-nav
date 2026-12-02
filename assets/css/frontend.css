@@ -162,12 +162,12 @@
 		align-items: center;
 	}
 
-	/* The second selector outranks the nav-menu-area caret
-	   (.beplus-nav-menu .menu-item-has-children > a::after). */
 	/* Only in toggle mode: the toggle icon replaces the link caret. In the
 	   default link mode the link caret stays and the toggle icon is hidden. The
 	   third selector outranks theme carets such as
-	   .nextora-header-menu .menu-item-has-children:hover > a::after. */
+	   .nextora-header-menu .menu-item-has-children:hover > a::after
+	   and the nav-menu-area caret
+	   (.beplus-nav-menu .menu-item-has-children > a::after). */
 	.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after,
 	.beplus-nav-menu .menu-item-has-children.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after,
 	li.menu-item.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after {
