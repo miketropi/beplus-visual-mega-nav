@@ -16,6 +16,7 @@
 	--beplus-vmn-mega-padding: 24px;
 	--beplus-vmn-mega-z: 99999;
 	--beplus-vmn-mega-transition: 0.25s ease;
+	--beplus-vmn-mega-bridge: 16px;
 	--beplus-vmn-mega-mobile-padding: 16px;
 	--beplus-vmn-toggle-size: 2.25rem;
 	--beplus-vmn-toggle-radius: 9999px;
@@ -114,59 +115,39 @@
 		width: 100%;
 	}
 
-	/*
-	 * A panel that WordPress rendered on the server is reachable without this
-	 * script: fine-pointer hover and keyboard focus both reveal it. The
-	 * `data-beplus-vmn-enhanced` attribute is kept on the positioning, click
-	 * toggle and animation rules below, which are enhancements by definition.
-	 */
-	.has-mega-menu:hover > .beplus-vmn-mega-panel,
-	.has-mega-menu:focus-within > .beplus-vmn-mega-panel,
+	/* Open state is driven by frontend.js (hover with close delay, click,
+	   keyboard) so aria-expanded always matches what is visible. */
 	.has-mega-menu[data-beplus-vmn-enhanced].beplus-vmn--open > .beplus-vmn-mega-panel,
 	.beplus-vmn-mega-panel.is-open {
 		opacity: 1;
 		visibility: visible;
 		pointer-events: auto;
+
+		/* Visible at once on open so keyboard focus can move into the panel
+		   (focus() is ignored while visibility is still transitioning). */
+		transition:
+			opacity var(--beplus-vmn-mega-transition),
+			visibility 0s,
+			transform var(--beplus-vmn-mega-transition),
+			max-height var(--beplus-vmn-mega-transition);
 	}
 
-	/* Disable pointer events immediately when not hovered */
-	.has-mega-menu:not(:hover):not(.beplus-vmn--open) > .beplus-vmn-mega-panel,
-	.has-mega-menu:not(:hover):not(.beplus-vmn--open) > .beplus-vmn-mega-panel::before {
+	/* Disable pointer events immediately when not open */
+	.has-mega-menu:not(.beplus-vmn--open) > .beplus-vmn-mega-panel,
+	.has-mega-menu:not(.beplus-vmn--open) > .beplus-vmn-mega-panel::before {
 		pointer-events: none !important;
 	}
 
-	/*
-	 * Instantly hide a mega panel whose item is no longer active, so a pointer
-	 * moving between two mega items never shows both.
-	 *
-	 * "Active" has to mean hover *or* focus. Keying the guard on hover alone left a
-	 * panel permanently hidden when focus sat anywhere else in the menu: hovering a
-	 * mega item while another item was focused (a tab into the menu, or a click on
-	 * the item's own toggle, which focuses that button) matched the earlier
-	 * `:has(> li:focus-within) … :not(:focus-within)` pair and forced the panel to
-	 * `visibility: hidden`. The `:has()` side is narrowed to mega items for the
-	 * same reason, and a panel that contains the keyboard's focus is never hidden.
-	 */
-	/* stylelint-disable max-line-length */
-	:is(ul, nav, .nextora-header-menu, .wp-block-navigation__container):has(> li.has-mega-menu:hover, > li.has-mega-menu:focus-within) > .has-mega-menu[data-beplus-vmn-enhanced]:not(:hover):not(:focus-within) > .beplus-vmn-mega-panel,
-	:is(ul, nav, .nextora-header-menu, .wp-block-navigation__container):has(> li.has-mega-menu:hover, > li.has-mega-menu:focus-within) > .has-mega-menu[data-beplus-vmn-enhanced]:not(:hover):not(:focus-within) > .beplus-vmn-mega-panel::before {
-		opacity: 0 !important;
-		visibility: hidden !important;
-		transition: none !important;
-		pointer-events: none !important;
-		transform: none !important;
-	}
-
-	/* stylelint-enable max-line-length */
-
-	/* Invisible bridge for pointer travel from link to panel */
+	/* Invisible bridge over the gap between the bar and the panel. Kept
+	   short so it does not cover the neighbouring top-level items; the JS
+	   close delay covers larger gaps. */
 	.beplus-vmn-mega-panel::before {
 		content: "";
 		position: absolute;
 		bottom: 100%;
 		left: 0;
 		right: 0;
-		height: 40px;
+		height: var(--beplus-vmn-mega-bridge);
 		pointer-events: auto;
 	}
 
@@ -189,22 +170,119 @@
 		transform: translateY(-10px);
 	}
 
-	.has-mega-menu[data-beplus-vmn-enhanced]:hover > .beplus-vmn-mega-panel[data-animation="slide"],
 	.has-mega-menu[data-beplus-vmn-enhanced].beplus-vmn--open > .beplus-vmn-mega-panel[data-animation="slide"],
 	.beplus-vmn-mega-panel[data-animation="slide"].is-open {
 		transform: translateY(0);
 	}
 
 	/* Ensure all content inside open mega panels is visible and not blocked by scroll-reveal initial opacity */
-	.has-mega-menu:hover > .beplus-vmn-mega-panel [class*="animation-"],
-	.has-mega-menu:focus-within > .beplus-vmn-mega-panel [class*="animation-"],
 	.has-mega-menu[data-beplus-vmn-enhanced].beplus-vmn--open > .beplus-vmn-mega-panel [class*="animation-"],
 	.beplus-vmn-mega-panel.is-open [class*="animation-"] {
 		visibility: visible;
 	}
 
-	.beplus-vmn-toggle {
+	/* Disclosure toggle: small caret button after the link, in the tab
+	   order and visible on focus. Replaces the CSS caret of the link. */
+	[data-beplus-vmn-trigger="toggle"] {
+		display: flex;
+		align-items: center;
+	}
+
+	/* Only in toggle mode: the toggle icon replaces the link caret. In the
+	   default link mode the link caret stays and the toggle icon is hidden. The
+	   third selector outranks theme carets such as
+	   .nextora-header-menu .menu-item-has-children:hover > a::after
+	   and the nav-menu-area caret
+	   (.beplus-nav-menu .menu-item-has-children > a::after). */
+	.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after,
+	.beplus-nav-menu .menu-item-has-children.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after,
+	li.menu-item.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a::after {
 		display: none;
+	}
+
+	/* The caret button sits right after the link text, so the link drops
+	   its end padding instead of the button overlapping it. The second
+	   selector outranks .beplus-nav-menu .menu-item > a. */
+	.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a,
+	.beplus-nav-menu .menu-item.beplus-vmn-indicator--toggle[data-beplus-vmn-trigger="toggle"] > a {
+		padding-inline-end: 0;
+	}
+
+	/* Link mode (default, same look as 0.0.26): the link keeps its padding and
+	   caret. The toggle stays a real, focusable button (24x24, aria-expanded)
+	   laid over the end of the link, with its icon hidden, so the layout does
+	   not change and nothing functional is lost. */
+	.beplus-vmn-indicator--link > .beplus-vmn-toggle {
+		margin-inline-start: calc(-1 * max(1.5em, 24px));
+	}
+
+	.beplus-vmn-indicator--link > .beplus-vmn-toggle:hover {
+		background-color: transparent;
+	}
+
+	.beplus-vmn-indicator--link > .beplus-vmn-toggle .beplus-vmn-toggle__icon {
+		visibility: hidden;
+	}
+
+	/* href="#" items: the link itself is the button */
+	[data-beplus-vmn-trigger="link"] > .beplus-vmn-toggle {
+		display: none;
+	}
+
+	.beplus-vmn-toggle {
+		-webkit-appearance: none;
+		appearance: none;
+		position: relative;
+		z-index: 1;
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+
+		/* At least 24x24px (WCAG 2.5.8 target size), beside the link. */
+		width: max(1.5em, 24px);
+		height: max(1.5em, 24px);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--beplus-vmn-toggle-radius);
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		line-height: 1;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+
+	.beplus-vmn-toggle:hover {
+		background-color: var(--beplus-vmn-toggle-hover-bg);
+	}
+
+	.beplus-vmn-toggle:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 0;
+	}
+
+	/* Same small caret as the nav links so the bar looks unchanged */
+	.beplus-vmn-toggle__icon {
+		display: block;
+		box-sizing: border-box;
+		width: 6px;
+		height: 6px;
+		margin-top: 0.25em;
+		border-right: 1.5px solid currentcolor;
+		border-bottom: 1.5px solid currentcolor;
+		opacity: 0.6;
+		transform: rotate(45deg) translateY(-1px);
+		transition: transform 0.2s ease;
+	}
+
+	.beplus-vmn-toggle__icon svg {
+		display: none;
+	}
+
+	.beplus-vmn-toggle[aria-expanded="true"] .beplus-vmn-toggle__icon {
+		transform: rotate(225deg) translateY(-1px);
 	}
 }
 
@@ -281,6 +359,12 @@
 		flex-basis: 100% !important;
 	}
 
+	/* Plain dropdown toggles are desktop only (the drawer lists sub-menus
+	   inline). Two classes so it outranks the .beplus-vmn-toggle rule below. */
+	.beplus-vmn-toggle.beplus-vmn-toggle--submenu {
+		display: none;
+	}
+
 	/* Accordion toggle (themes without their own control) */
 	.beplus-vmn-toggle {
 		-webkit-appearance: none;
@@ -304,10 +388,23 @@
 		line-height: 1;
 		cursor: pointer;
 		flex-shrink: 0;
+		position: relative;
+		touch-action: manipulation;
 		transition:
 			background-color 0.15s ease,
 			border-color 0.15s ease,
 			transform 0.15s ease;
+	}
+
+	/* Tap target of at least 44x44px without changing the toggle size. */
+	.beplus-vmn-toggle::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
 	}
 
 	.beplus-vmn-toggle:hover,
@@ -384,10 +481,12 @@
 	}
 }
 
-/* ---------- Tablet off-canvas (768px–1023px) ---------- */
+/* ---------- Tablet off-canvas (768px–1023px) ----------
+   Not for panels inside the header drawer: those stay the in-flow
+   accordion (see "Mobile drawer at 768px and up" below). */
 @media (min-width: 768px) and (max-width: 1023px) {
 
-	.beplus-vmn-mega-panel {
+	.beplus-vmn-mega-panel:not(.beplus-nav-portal *) {
 		position: fixed;
 		top: 0;
 		right: 0;
@@ -413,8 +512,8 @@
 			visibility var(--beplus-vmn-mega-transition);
 	}
 
-	.beplus-vmn-mega-panel.is-open,
-	.has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel {
+	.beplus-vmn-mega-panel.is-open:not(.beplus-nav-portal *),
+	.has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel:not(.beplus-nav-portal *) {
 		transform: translateX(0) !important;
 		visibility: visible;
 		pointer-events: auto;
@@ -443,6 +542,111 @@
 		opacity: 1;
 		visibility: visible;
 		pointer-events: auto;
+	}
+}
+
+/* ---------- Mobile drawer at 768px and up ----------
+   The header drawer (.beplus-nav-portal) can be shown up to its own
+   breakpoint (Kitebird: 1024px inclusive). Inside it mega panels are the
+   same in-flow accordion as below 768px, never a docked or hover flyout. */
+@media (min-width: 768px) {
+
+	/* The tablet off-canvas rules skip drawer panels, so no !important is
+	   needed here. A custom-width inline width stays capped by its inline
+	   max-width of min(100%, 100vw - 32px); frontend.js clears its own
+	   left / max-width while the drawer is open. */
+	.beplus-nav-portal .beplus-vmn-mega-panel {
+		position: static;
+		z-index: auto;
+		flex: 1 0 100%;
+		width: 100%;
+		max-width: none;
+		max-height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		pointer-events: none;
+		transform: none;
+		box-shadow: none;
+		transition: none;
+	}
+
+	.beplus-nav-portal .beplus-vmn-mega-panel.is-open,
+	.beplus-nav-portal .has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel {
+		max-height: none;
+		overflow: visible;
+		visibility: visible;
+		pointer-events: auto;
+	}
+
+	.beplus-nav-portal .beplus-vmn-mega-panel__inner {
+		padding: var(--beplus-vmn-mega-mobile-padding) 0;
+	}
+}
+
+/* Desktop widths: the drawer row needs the accordion row layout and toggle
+   that the max-width 1023px rules give the narrower drawer. */
+@media (min-width: 1024px) {
+
+	.beplus-nav-portal .has-mega-menu {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+	}
+
+	.beplus-nav-portal .has-mega-menu > a {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		min-width: 0;
+	}
+
+	/* The second selector outranks the nav-menu-area caret
+	   (.beplus-nav-menu .menu-item-has-children > a::after). */
+	.beplus-nav-portal .has-mega-menu > a::after,
+	.beplus-nav-portal .has-mega-menu.menu-item-has-children > a::after {
+		display: none;
+	}
+
+	.beplus-nav-portal .beplus-vmn-mega-panel {
+		opacity: 1;
+	}
+
+	.beplus-nav-portal .beplus-vmn-toggle {
+		-webkit-appearance: none;
+		appearance: none;
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-self: center;
+		align-items: center;
+		justify-content: center;
+		width: var(--beplus-vmn-toggle-size);
+		height: var(--beplus-vmn-toggle-size);
+		margin: 0;
+		margin-inline-start: auto;
+		padding: 0;
+		border: none;
+		border-radius: var(--beplus-vmn-toggle-radius);
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		position: relative;
+		touch-action: manipulation;
+	}
+
+	/* Tap target of at least 44x44px, as below 1024px. */
+	.beplus-nav-portal .beplus-vmn-toggle::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
+	}
+
+	.beplus-nav-portal .beplus-vmn-toggle:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 2px;
 	}
 }
 

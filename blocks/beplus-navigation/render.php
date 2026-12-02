@@ -88,6 +88,6 @@ if ( '' !== $overlay_id ) {
 
 $wrapper_attributes = get_block_wrapper_attributes( $extra_attributes );
 
-printf( '<div %1$s>%2$s</div>', $wrapper_attributes, wp_kses_post( $content ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_block_wrapper_attributes() returns pre-escaped attributes.
+printf( '<div %1$s>%2$s</div>', $wrapper_attributes, \Beplus\VisualMegaNav\Core\KsesAllowlist::sanitize( (string) $content ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_block_wrapper_attributes() returns pre-escaped attributes; inner HTML is sanitized with wp_kses() in KsesAllowlist::sanitize().
 
 // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
