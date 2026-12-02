@@ -137,6 +137,7 @@ Filters provided by the plugin:
 * `beplus_vmn_link_item_attributes` — Link Item block attributes before rendering.
 * `beplus_vmn_link_item_render_markup` — rendered Link Item HTML.
 * `beplus_vmn_link_item_badge_variants` — allowed badge variant slugs.
+* `beplus_vmn_indicator_mode` — which element draws the caret of a top-level item with a panel or sub-menu: `'link'` (default, the link caret, same look as 0.0.26) or `'toggle'` (the disclosure button icon; the link `::after` is then suppressed). Arguments: mode, menu item, menu args, depth. The toggle button works the same in both modes; in `link` mode only its icon is hidden.
 
 Example: adding a custom block to the Content Builder.
 

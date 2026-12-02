@@ -37,6 +37,7 @@ final class MenuRenderer {
 		add_filter( 'nextora_header_block_nav_menu_args', [ $this, 'override_walker' ], 99, 1 );
 		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_frontend_assets' ] );
 		add_filter( 'nav_menu_css_class', [ $this, 'add_mega_menu_class' ], 10, 4 );
+		add_filter( 'nav_menu_css_class', [ $this, 'add_indicator_mode_class' ], 11, 4 );
 	}
 
 	/**
@@ -170,6 +171,53 @@ final class MenuRenderer {
 				$classes[] = 'has-mega-menu--' . sanitize_html_class( (string) $width );
 			}
 		}
+
+		return $classes;
+	}
+
+	/**
+	 * Add the caret-ownership class to top-level items that open a panel.
+	 *
+	 * A top-level item with a mega panel or sub-menu can show one caret from two
+	 * sources: the link's own `::after` (drawn by the plugin or by the theme) or
+	 * the icon of the disclosure toggle button. The class tells the stylesheet
+	 * which one to show, per item, so exactly one is visible:
+	 *
+	 * - `beplus-vmn-indicator--link` (default, same look as 0.0.26): the link's
+	 *   caret stays; only the toggle's icon is hidden. The toggle button keeps
+	 *   working (keyboard, aria-expanded).
+	 * - `beplus-vmn-indicator--toggle`: the toggle icon is the caret and the
+	 *   link's `::after` is suppressed.
+	 *
+	 * @param string[]  $classes CSS classes.
+	 * @param \WP_Post  $item    Menu item.
+	 * @param \stdClass $args    Menu args.
+	 * @param int       $depth   Depth.
+	 * @return string[]
+	 */
+	public function add_indicator_mode_class( array $classes, \WP_Post $item, \stdClass $args, int $depth ): array {
+		if ( 0 !== $depth ) {
+			return $classes;
+		}
+
+		if ( ! in_array( 'has-mega-menu', $classes, true ) && ! in_array( 'menu-item-has-children', $classes, true ) ) {
+			return $classes;
+		}
+
+		/**
+		 * Filter which element draws the caret of a top-level item.
+		 *
+		 * @since 0.0.28
+		 *
+		 * @param string    $mode  'link' (default, the link's caret, like 0.0.26) or 'toggle' (the toggle button icon).
+		 * @param \WP_Post  $item  Menu item.
+		 * @param \stdClass $args  Menu args.
+		 * @param int       $depth Depth (always 0).
+		 */
+		$mode = apply_filters( 'beplus_vmn_indicator_mode', 'link', $item, $args, $depth );
+		$mode = 'toggle' === $mode ? 'toggle' : 'link';
+
+		$classes[] = 'beplus-vmn-indicator--' . $mode;
 
 		return $classes;
 	}
