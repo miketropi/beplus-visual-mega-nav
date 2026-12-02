@@ -61,6 +61,32 @@
 	height: auto;
 }
 
+/* ---------- Toggle chevron ----------
+   The chevron a host-or-injected control swaps in is an inline SVG, so its box
+   cannot be breakpoint gated: without a size here, any viewport where the toggle
+   is rendered outside the compact bands (a host that shows it at desktop width)
+   gets an unsized SVG. The `--beplus-vmn-toggle-size`-scaled box below stays in
+   the compact band, where the default control lives. */
+.beplus-vmn-toggle__icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 0.75rem;
+	height: 0.75rem;
+	line-height: 0;
+	transition: transform 0.2s ease;
+}
+
+.beplus-vmn-toggle__icon svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.beplus-vmn-toggle[aria-expanded="true"] .beplus-vmn-toggle__icon {
+	transform: rotate(180deg);
+}
+
 /* ---------- Desktop flyout (≥1024px) ---------- */
 @media (min-width: 1024px) {
 
@@ -397,24 +423,47 @@
 		border-color: color-mix(in srgb, currentcolor 24%, transparent);
 	}
 
-	.beplus-vmn-toggle__icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 0.75rem;
-		height: 0.75rem;
-		line-height: 0;
-		transition: transform 0.2s ease;
+	/* ---------- Host opt-in: inline compact panels ----------
+	   A navigation carrying the compact-mode attribute renders its own drawer, so
+	   its mega panels never take the fixed off-canvas drawer. Below 1024px they
+	   keep the plain inline accordion state instead, including through the
+	   off-canvas band. These selectors are declared before that band on purpose:
+	   their extra class outranks it, and the two `!important` transforms below
+	   carry matching weight, so source order never decides. */
+	[data-beplus-vmn-compact-mode="accordion"] .beplus-vmn-mega-panel {
+		position: static;
+		inset: auto;
+		z-index: auto;
+		flex: 1 0 100%;
+		width: 100% !important;
+		max-width: none !important;
+		max-height: 0;
+		overflow: hidden;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transform: none !important;
+		box-shadow: none;
+		border-radius: inherit;
+		transition:
+			opacity var(--beplus-vmn-mega-transition),
+			visibility var(--beplus-vmn-mega-transition),
+			transform var(--beplus-vmn-mega-transition),
+			max-height var(--beplus-vmn-mega-transition);
 	}
 
-	.beplus-vmn-toggle__icon svg {
-		display: block;
-		width: 100%;
-		height: 100%;
+	[data-beplus-vmn-compact-mode="accordion"] .beplus-vmn-mega-panel.is-open,
+	[data-beplus-vmn-compact-mode="accordion"] .has-mega-menu.beplus-vmn--open > .beplus-vmn-mega-panel {
+		max-height: none;
+		overflow: visible;
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+		transform: none !important;
 	}
 
-	.beplus-vmn-toggle[aria-expanded="true"] .beplus-vmn-toggle__icon {
-		transform: rotate(180deg);
+	[data-beplus-vmn-compact-mode="accordion"] .beplus-vmn-mega-panel__inner {
+		padding: var(--beplus-vmn-mega-mobile-padding) 0;
 	}
 }
 
