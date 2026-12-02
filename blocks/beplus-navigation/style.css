@@ -18,6 +18,7 @@
 	inset: 0;
 	z-index: 99999;
 	background: var(--beplus-vmn-mega-bg, #fff);
+	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	padding: var(--beplus-vmn-mega-padding, 24px);
@@ -32,6 +33,10 @@
 	visibility: visible;
 	opacity: 1;
 	transform: translateX(0);
+
+	/* Become visible at once on open so focus can move into the drawer
+	   (a still-hidden portal silently rejects focus()). */
+	transition: visibility 0s, opacity 0.35s ease, transform 0.35s ease;
 }
 
 /* ---------- Portal close button ---------- */
@@ -51,6 +56,18 @@
 	font-size: 0.9em;
 	line-height: 1;
 	border-radius: 4px;
+	touch-action: manipulation;
+}
+
+/* Tap target of at least 44x44px without changing the 36px look. */
+.beplus-nav-portal__close::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: max(100%, 44px);
+	height: max(100%, 44px);
+	transform: translate(-50%, -50%);
 }
 
 .beplus-nav-portal__close:hover,
@@ -58,6 +75,26 @@
 	background: rgba(0, 0, 0, 0.07);
 	outline: 2px solid currentcolor;
 	outline-offset: 2px;
+}
+
+/* Drawer from 768px: keep Close in view while long accordion panels scroll.
+   Same resting place as the absolute version (16px from top and right),
+   in flow but sticky, taking no extra room above the menu. */
+@media (min-width: 768px) {
+
+	.beplus-nav-portal__close {
+		position: sticky;
+
+		/* Sticky offsets count from inside the 60px top padding: -44px keeps
+		   Close at 16px from the drawer top. */
+		top: -44px;
+		right: auto;
+		box-sizing: border-box;
+		width: max-content;
+		height: 36px;
+		margin: -44px calc(16px - var(--beplus-vmn-mega-padding, 24px)) 8px auto;
+		background: var(--beplus-vmn-mega-bg, #fff);
+	}
 }
 
 /* ---------- Portal inner menu ---------- */

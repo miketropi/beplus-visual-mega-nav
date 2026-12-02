@@ -133,5 +133,7 @@ Node 18+ (see `.nvmrc`). Requires `composer install` and `npm install` before bu
 
 ## Tests & quality
 
-- PHP tests scaffold: `tests/php/bootstrap.php` (PHPUnit config: `phpunit.xml.dist`).
+- PHP tests scaffold: `tests/php/bootstrap.php` (PHPUnit config: `phpunit.xml.dist`). Without the WP test suite, set `WP_CORE_DIR` to any WordPress checkout to run the KSES unit tests (`WP_CORE_DIR=/path/to/wordpress composer test:php`).
+- Inner block HTML of `beplus-header` / `beplus-navigation` and the menu HTML of `nav-menu-area` are printed through `Core\KsesAllowlist::sanitize()` (`wp_kses()` with the post list plus SVG, `picture` / `source` and ARIA attributes). Extend via the `beplus_vmn_allowed_html` filter. `srcset` is not a kses URI attribute, so after `wp_kses()` each `img` / `source` srcset candidate is protocol-checked with `wp_kses_bad_protocol()` (javascript:, data: and invalid candidates are dropped; WordPress < 6.2 drops srcset).
+- CI (`php-tests`) downloads pinned WordPress 7.1.5, sets `WP_CORE_DIR`, and fails if any KSES test is skipped (`BEPLUS_VMN_REQUIRE_KSES=1`, `--fail-on-skipped`).
 - PHPStan: `phpstan.neon`. PHPCS: `phpcs.xml.dist`.

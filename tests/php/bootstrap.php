@@ -25,4 +25,43 @@ if ( file_exists( $beplus_vmn_tests_dir . '/includes/functions.php' ) ) {
 	} );
 
 	require $beplus_vmn_tests_dir . '/includes/bootstrap.php';
+} else {
+	/*
+	 * Lightweight fallback for unit tests that only need KSES.
+	 *
+	 * Point WP_CORE_DIR at any WordPress checkout (a directory that
+	 * contains wp-includes/). Only the hook, formatting, functions,
+	 * HTML API and KSES files are loaded, no database is required.
+	 * Tests that need these functions skip themselves when absent.
+	 */
+	$beplus_vmn_core_dir = rtrim( (string) ( getenv( 'WP_CORE_DIR' ) ?: '/tmp/wordpress' ), '/' ) . '/';
+
+	if ( file_exists( $beplus_vmn_core_dir . 'wp-includes/kses.php' ) ) {
+		define( 'ABSPATH', $beplus_vmn_core_dir );
+		define( 'WPINC', 'wp-includes' );
+
+		$beplus_vmn_core_files = [
+			'compat-utf8.php',
+			'compat.php',
+			'utf8.php',
+			'plugin.php',
+			'formatting.php',
+			'functions.php',
+			'class-wp-token-map.php',
+			'html-api/html5-named-character-references.php',
+			'html-api/class-wp-html-attribute-token.php',
+			'html-api/class-wp-html-span.php',
+			'html-api/class-wp-html-doctype-info.php',
+			'html-api/class-wp-html-text-replacement.php',
+			'html-api/class-wp-html-decoder.php',
+			'html-api/class-wp-html-tag-processor.php',
+			'kses.php',
+		];
+
+		foreach ( $beplus_vmn_core_files as $beplus_vmn_core_file ) {
+			if ( file_exists( ABSPATH . WPINC . '/' . $beplus_vmn_core_file ) ) {
+				require_once ABSPATH . WPINC . '/' . $beplus_vmn_core_file;
+			}
+		}
+	}
 }
