@@ -5,7 +5,7 @@
 	"title": "Product Card",
 	"category": "beplus-vmn",
 	"icon": "cover-image",
-	"description": "Display WooCommerce products in a card carousel with stacked deck animation. Swipe through products with smooth GSAP-powered transitions.",
+	"description": "Display WooCommerce products in a card carousel with stacked deck animation. Swipe through products with smooth CSS transitions.",
 	"keywords": [ "product", "woocommerce", "carousel", "card", "mega menu" ],
 	"textdomain": "beplus-visual-mega-nav",
 	"attributes": {

@@ -48,7 +48,16 @@
 	width: 100%;
 	transform-origin: center center;
 	pointer-events: none;
-	transition: transform 0.5s ease, opacity 0.5s ease, z-index 0.5s step-end;
+
+	/* view.js sets the target transform / opacity / z-index inline; this
+	   transition animates it (0.6s, ease-out equivalent of power2.out) and
+	   retargets smoothly when a slide change interrupts a running one. */
+	--beplus-vmn-deck-duration: 0.6s;
+	--beplus-vmn-deck-easing: cubic-bezier(0.33, 1, 0.68, 1);
+	transition:
+		transform var(--beplus-vmn-deck-duration) var(--beplus-vmn-deck-easing),
+		opacity var(--beplus-vmn-deck-duration) var(--beplus-vmn-deck-easing),
+		z-index 0.5s step-end;
 }
 
 .beplus-vmn-product-card__slide.is-active {

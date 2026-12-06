@@ -1,6 +1,6 @@
 <?php
 /**
- * Product Card block — frontend markup (vanilla JS + GSAP carousel).
+ * Product Card block — frontend markup (vanilla JS + CSS transition carousel).
  *
  * @package Beplus\VisualMegaNav\Blocks
  *
@@ -216,25 +216,6 @@ if ( empty( $products ) ) {
 	);
 	return;
 }
-
-// ---------------------------------------------------------------------------
-// Enqueue GSAP vendor asset.
-//
-// view.js (block.json viewScript) is enqueued automatically when this block
-// renders, but it cannot import this library — plain vanilla JS. Enqueue it
-// here so it loads exactly when the carousel renders (works inside mega menu
-// panels too, where a wp_enqueue_scripts + has_block() check could not detect
-// blocks stored in nav-menu meta).
-// ---------------------------------------------------------------------------
-$gsap_js = BEPLUS_VISUAL_MEGA_NAV_DIR . 'assets/vendor/gsap/gsap.min.js';
-wp_register_script(
-	'beplus-vmn-gsap',
-	BEPLUS_VISUAL_MEGA_NAV_URL . 'assets/vendor/gsap/gsap.min.js',
-	[],
-	(string) filemtime( $gsap_js ),
-	true
-);
-wp_enqueue_script( 'beplus-vmn-gsap' );
 
 // ---------------------------------------------------------------------------
 // Render card carousel.

@@ -11,7 +11,7 @@
 	padding: 12px;
 }
 
-/* ---------- Preview cards — no GSAP transforms in the editor ---------- */
+/* ---------- Preview cards — no deck transforms in the editor ---------- */
 .editor-styles-wrapper .beplus-vmn-product-card__card {
 	animation: none;
 	transform: none;

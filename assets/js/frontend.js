@@ -58,6 +58,46 @@
 		'(prefers-reduced-motion: reduce)'
 	);
 
+	/** Entrance easing: cubic-bezier equivalent of the former power2.out ease. */
+	const ENTRANCE_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
+
+	/** Entrance duration per element, in ms. */
+	const ENTRANCE_DURATION = 450;
+
+	/** Stagger step and cap between consecutive elements, in ms. */
+	const ENTRANCE_STAGGER = 40;
+	const ENTRANCE_STAGGER_MAX = 240;
+
+	/** Running Web Animations entrance per element, so a re-open can cancel it. */
+	const entranceAnimations = new WeakMap();
+
+	/**
+	 * Whether the Web Animations API is available (Element.animate).
+	 *
+	 * @return {boolean} True when element.animate() can be used.
+	 */
+	function supportsWebAnimations() {
+		return (
+			typeof window.Element !== 'undefined' &&
+			typeof window.Element.prototype.animate === 'function'
+		);
+	}
+
+	/**
+	 * Cancel any running entrance animation on the given elements.
+	 *
+	 * @param {HTMLElement[]} elements Animated elements.
+	 */
+	function cancelEntranceAnimations(elements) {
+		elements.forEach((el) => {
+			const animation = entranceAnimations.get(el);
+			if (animation) {
+				animation.cancel();
+				entranceAnimations.delete(el);
+			}
+		});
+	}
+
 	/**
 	 * Whether the UI should use inline accordion instead of hover flyout.
 	 *
@@ -505,9 +545,11 @@
 		/*
 		 * Reduced motion is a complete static mode: the entrance is skipped rather
 		 * than shortened, and every animated element is normalised to the state the
-		 * tween would have settled on, so nothing is left faded, offset or scaled.
+		 * animation would have settled on, so nothing is left faded, offset or
+		 * scaled. Browsers without the Web Animations API take the same path.
 		 */
-		if (!window.gsap || REDUCED_MOTION_MQ.matches) {
+		cancelEntranceAnimations(animElements);
+		if (!supportsWebAnimations() || REDUCED_MOTION_MQ.matches) {
 			animElements.forEach((el) => {
 				el.setAttribute('data-nextora-scroll-animation-init', '1');
 				el.classList.remove('nextora-scroll-animation--pending');
@@ -518,7 +560,6 @@
 			return;
 		}
 
-		window.gsap.killTweensOf(animElements);
 		animElements.forEach((el, index) => {
 			el.setAttribute('data-nextora-scroll-animation-init', '1');
 			el.classList.remove('nextora-scroll-animation--pending');
@@ -535,29 +576,47 @@
 			else if (cls.includes('animation-zoom-in')) fromScale = 0.94;
 			else if (cls.includes('animation-zoom-out')) fromScale = 1.06;
 
-			// Instant staggered start matching menu list speed (0s, 0.04s, 0.08s...)
-			const delay = Math.min(index * 0.04, 0.24);
+			// Instant staggered start matching menu list speed (0ms, 40ms, 80ms ... 240ms).
+			const delay = Math.min(
+				index * ENTRANCE_STAGGER,
+				ENTRANCE_STAGGER_MAX
+			);
 
-			window.gsap.fromTo(
-				el,
+			/*
+			 * The settled state lives in inline style (opacity 1, no transform), so
+			 * it holds after the animation ends or is cancelled. fill: 'backwards'
+			 * applies the start frame during the stagger delay, so items do not
+			 * flash in before their turn.
+			 */
+			el.style.opacity = '1';
+			el.style.transform = '';
+			el.style.translate = '';
+			el.style.scale = '';
+
+			const animation = el.animate(
+				[
+					{
+						opacity: 0,
+						transform: `translate(${fromX}px, ${fromY}px) scale(${fromScale})`,
+					},
+					{
+						opacity: 1,
+						transform: 'translate(0px, 0px) scale(1)',
+					},
+				],
 				{
-					opacity: 0,
-					x: fromX,
-					y: fromY,
-					scale: fromScale,
-				},
-				{
-					opacity: 1,
-					x: 0,
-					y: 0,
-					scale: 1,
-					duration: 0.45,
+					duration: ENTRANCE_DURATION,
 					delay,
-					ease: 'power2.out',
-					clearProps: 'transform,translate,scale',
-					overwrite: 'auto',
+					easing: ENTRANCE_EASING,
+					fill: 'backwards',
 				}
 			);
+			entranceAnimations.set(el, animation);
+			animation.onfinish = () => {
+				if (entranceAnimations.get(el) === animation) {
+					entranceAnimations.delete(el);
+				}
+			};
 		});
 	}
 
@@ -597,9 +656,7 @@
 		});
 
 		const animElements = getMegaPanelAnimationElements(panel);
-		if (window.gsap && animElements.length) {
-			window.gsap.killTweensOf(animElements);
-		}
+		cancelEntranceAnimations(animElements);
 
 		animElements.forEach((el) => {
 			el.setAttribute('data-nextora-scroll-animation-init', '1');
