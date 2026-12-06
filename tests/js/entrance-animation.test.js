@@ -164,3 +164,14 @@ test('without element.animate(), items are shown statically', () => {
 		expect(el.style.transform).toBe('none');
 	});
 });
+
+test('reduced motion is read on every open, so toggling the setting applies', () => {
+	reducedMotion = true;
+	open();
+	expect(animations).toHaveLength(0);
+	close();
+	reducedMotion = false;
+	animations.length = 0;
+	open();
+	expect(animations).toHaveLength(ITEMS.length);
+});

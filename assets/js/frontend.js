@@ -53,10 +53,13 @@
 	/** Accordion mode — mobile only (<768px). */
 	const ACCORDION_MQ = window.matchMedia('(max-width: 767px)');
 
-	/** Reduced motion — entrance animations are skipped, not shortened. */
-	const REDUCED_MOTION_MQ = window.matchMedia(
-		'(prefers-reduced-motion: reduce)'
-	);
+	/**
+	 * Reduced motion — entrance animations are skipped, not shortened. The
+	 * query is evaluated on every call so toggling the OS setting while the
+	 * page is open takes effect on the next panel open.
+	 */
+	const prefersReducedMotion = () =>
+		window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	/** Entrance easing: cubic-bezier equivalent of the former power2.out ease. */
 	const ENTRANCE_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
@@ -549,7 +552,7 @@
 		 * scaled. Browsers without the Web Animations API take the same path.
 		 */
 		cancelEntranceAnimations(animElements);
-		if (!supportsWebAnimations() || REDUCED_MOTION_MQ.matches) {
+		if (!supportsWebAnimations() || prefersReducedMotion()) {
 			animElements.forEach((el) => {
 				el.setAttribute('data-nextora-scroll-animation-init', '1');
 				el.classList.remove('nextora-scroll-animation--pending');

@@ -63,6 +63,13 @@
 .beplus-vmn-product-card__slide.is-active {
 	z-index: 10;
 	pointer-events: auto;
+
+	/* The card becoming active rises at once; the leaving card keeps the
+	   delayed z-index drop from the base rule so it never pops over. */
+	transition:
+		transform var(--beplus-vmn-deck-duration) var(--beplus-vmn-deck-easing),
+		opacity var(--beplus-vmn-deck-duration) var(--beplus-vmn-deck-easing),
+		z-index 0s;
 }
 
 .beplus-vmn-product-card__slide.is-prev {

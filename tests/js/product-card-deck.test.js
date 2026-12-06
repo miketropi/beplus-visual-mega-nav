@@ -94,3 +94,14 @@ test('style.css: power2.out-equivalent 0.6s transition, none for reduced motion'
 		/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.beplus-vmn-product-card__slide\s*\{\s*transition: none/
 	);
 });
+
+test('style.css: the card becoming active rises at once (z-index 0s), the leaving card keeps the delayed drop', () => {
+	const css = fs.readFileSync(
+		path.join(__dirname, '../../blocks/product-card/style.css'),
+		'utf8'
+	);
+	expect(css).toContain('z-index 0.5s step-end;');
+	expect(css).toMatch(
+		/\.beplus-vmn-product-card__slide\.is-active\s*\{[^}]*z-index 0s;/
+	);
+});
