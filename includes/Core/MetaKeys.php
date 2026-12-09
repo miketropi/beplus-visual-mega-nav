@@ -51,7 +51,8 @@ final class MetaKeys {
 	 * @return bool|int
 	 */
 	public static function update( int $item_id, string $key, mixed $value ): bool|int {
-		return update_post_meta( $item_id, $key, $value );
+		// update_post_meta() runs wp_unslash() on the value, so slash it first to keep backslashes (e.g. JSON \u0026).
+		return update_post_meta( $item_id, $key, wp_slash( $value ) );
 	}
 
 	/**
