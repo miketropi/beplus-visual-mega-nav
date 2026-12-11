@@ -4,7 +4,7 @@ Tags: mega-menu, gutenberg, navigation, block-editor, menu-builder
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.0.27
+Stable tag: 0.0.28
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -259,6 +259,11 @@ Those two blocks read WooCommerce data and show a notice when WooCommerce is not
 
 == Changelog ==
 
+= 0.0.28 =
+
+* Removed the bundled GSAP library. Mega panel entrance animations and the Product Card deck now use CSS transitions and the Web Animations API.
+* Reduced motion is now honoured: with "reduce motion" enabled, panel items appear without animation and the Product Card deck snaps into place.
+
 = 0.0.27 =
 
 * Header and navigation blocks now keep SVG, `picture` / `source`, and ARIA attributes when printed, while `script` tags and `javascript:` URLs are still stripped.
@@ -313,6 +318,10 @@ Those two blocks read WooCommerce data and show a notice when WooCommerce is not
 * Initial release.
 
 == Upgrade Notice ==
+
+= 0.0.28 =
+
+GSAP is no longer bundled. Themes or custom code that relied on the plugin's gsap global must load their own copy.
 
 = 0.0.27 =
 

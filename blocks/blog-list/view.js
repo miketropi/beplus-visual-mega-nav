@@ -4,7 +4,7 @@
  * On hover of a list item with a data-thumbnail attribute, a
  * single floating <img> element follows the cursor with soft
  * lerp-based easing.  Inspired by the Nextora Related Posts
- * effect but implemented without GSAP.
+ * effect, implemented with a plain requestAnimationFrame loop.
  *
  * Uses event delegation on the parent <ul> (not per-item
  * listeners) and preloads thumbnail URLs so the first hover
@@ -29,7 +29,7 @@
 	/** Minimum distance from viewport edges (px). */
 	const EDGE_PAD = 20;
 
-	/** Lerp factor per frame — ~0.12 gives a GSAP 0.15 s feel at 60 fps. */
+	/** Lerp factor per frame — ~0.12 gives a soft ~0.15 s follow at 60 fps. */
 	const LERP = 0.12;
 
 	/** Thumbnail dimensions (must match CSS custom properties). */

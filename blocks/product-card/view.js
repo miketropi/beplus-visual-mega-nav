@@ -1,13 +1,16 @@
 /**
  * Product Card — frontend stacked deck behavior.
  *
- * Pure vanilla JS + GSAP (no Swiper). Requires the global `gsap`
- * (assets/vendor/gsap/gsap.min.js), enqueued in render.php.
+ * Pure vanilla JS, no animation library. JS writes each slide's target
+ * transform / opacity / z-index inline and the CSS transition on
+ * `.beplus-vmn-product-card__slide` (style.css) animates it. A CSS transition
+ * retargets from the current computed value, so an interrupted change (rapid
+ * clicks, autoplay during a swipe) glides to the new target without a jump.
+ * Reduced motion disables the transition in CSS, so slides snap to place.
  * All cards overlap in a fan; the active card sits straight on top.
  *
  * @package
  */
-/* global gsap */
 (function () {
 	'use strict';
 
@@ -31,7 +34,7 @@
 		const autoplay = el.dataset.autoplay === 'true';
 		const delay = parseInt(el.dataset.delay, 10) || 3000;
 
-		// Mobile nav clones (cloneNode) carry over GSAP's inline
+		// Mobile nav clones (cloneNode) carry over the inline
 		// transform/opacity/zIndex from the original — reset them so the
 		// deck re-initializes cleanly from the clone's snapshot.
 		slides.forEach(function (slide) {
@@ -82,22 +85,6 @@
 		}
 
 		function animateCards() {
-			if (typeof gsap === 'undefined') {
-				// Fallback: use CSS classes only.
-				slides.forEach(function (slide, i) {
-					slide.classList.toggle('is-active', i === currentIndex);
-					slide.classList.toggle(
-						'is-prev',
-						i === (currentIndex - 1 + totalSlides) % totalSlides
-					);
-					slide.classList.toggle(
-						'is-next',
-						i === (currentIndex + 1) % totalSlides
-					);
-				});
-				return;
-			}
-
 			slides.forEach(function (slide, i) {
 				const pos = getPosition(i);
 
@@ -115,19 +102,26 @@
 					slide.classList.add('is-next');
 				}
 
-				gsap.to(slide, {
-					// rotation is 0 for the active card, otherwise the slide's
-					// stored random rotation.
-					rotation: pos.rotation,
-					y: pos.y,
-					x: pos.x,
-					scale: pos.scale,
-					opacity: pos.opacity,
-					zIndex: pos.zIndex,
-					duration: 0.6,
-					ease: 'power2.out',
-				});
+				// rotation is 0 for the active card, otherwise the slide's
+				// stored random rotation. Same transform order as before:
+				// translate, then rotate, then scale.
+				slide.style.transform = getTransform(pos);
+				slide.style.opacity = String(pos.opacity);
 			});
+		}
+
+		function getTransform(pos) {
+			return (
+				'translate(' +
+				pos.x +
+				'px, ' +
+				pos.y +
+				'px) rotate(' +
+				pos.rotation +
+				'deg) scale(' +
+				pos.scale +
+				')'
+			);
 		}
 
 		function updateDots() {
