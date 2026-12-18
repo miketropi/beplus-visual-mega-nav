@@ -42,12 +42,12 @@ The block registration metadata. Use `apiVersion: 3`.
     "style": "file:./style.css",
     "editorStyle": ["file:./editor.css", "file:./style.css"],
     "render": "file:./render.php",
-    "editorScript": "file:../../build/blocks.js"
+    "editorScript": "beplus-vmn-editor-blocks"
 }
 ```
 
 - `category` must be `"beplus-vmn"` for the mega menu inserter category.
-- `editorScript` points to the shared `build/blocks.js` bundle.
+- `editorScript` uses the shared `beplus-vmn-editor-blocks` handle registered by `BlockRegistry` for `build/blocks.js`.
 - If your block needs **frontend JS**, add `"viewScript": "file:./view.js"`.
 
 ### 2. Create `blocks/{block-name}/render.php`

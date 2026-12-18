@@ -6,7 +6,6 @@
  * block.json.
  */
 
-import { registerCoreBlocks } from '@wordpress/block-library';
 import './blocks/link-item';
 import './blocks/menu-item';
 import './blocks/menu-list';
@@ -21,5 +20,3 @@ import './blocks/blog-list';
 import './blocks/product-list';
 import './blocks/product-card';
 import './blocks/quote';
-
-registerCoreBlocks();

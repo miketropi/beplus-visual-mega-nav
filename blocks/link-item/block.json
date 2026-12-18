@@ -10,6 +10,7 @@
 	"icon": "admin-links",
 	"style": "file:./style.css",
 	"editorStyle": [ "file:./editor.css", "file:./style.css" ],
+	"editorScript": "beplus-vmn-editor-blocks",
 	"render": "file:./render.php",
 	"supports": {
 		"html": false,
