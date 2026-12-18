@@ -30,6 +30,19 @@ final class BlockRegistry {
 	 * @return void
 	 */
 	public function register_blocks(): void {
+		$asset_path = BEPLUS_VISUAL_MEGA_NAV_DIR . 'build/blocks.asset.php';
+		if ( file_exists( $asset_path ) ) {
+			$asset = require $asset_path;
+
+			wp_register_script(
+				'beplus-vmn-editor-blocks',
+				BEPLUS_VISUAL_MEGA_NAV_URL . 'build/blocks.js',
+				$asset['dependencies'],
+				$asset['version'],
+				true
+			);
+		}
+
 		register_block_type( BEPLUS_VISUAL_MEGA_NAV_DIR . 'blocks/link-item' );
 		register_block_type( BEPLUS_VISUAL_MEGA_NAV_DIR . 'blocks/menu-item' );
 		register_block_type( BEPLUS_VISUAL_MEGA_NAV_DIR . 'blocks/menu-list' );
